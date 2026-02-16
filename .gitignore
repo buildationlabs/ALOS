@@ -1,22 +1,26 @@
 # dependencies
 node_modules/
-alos-web/node_modules/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
 
 # next.js
-.next/
-alos-web/.next/
-out/
-alos-web/out/
+/.next/
+/out/
 
 # production
-build/
-alos-web/build/
+/build
 
 # env files
 .env*
-alos-web/.env*
 !.env.example
-!alos-web/.env.example
 
 # misc
 .DS_Store
@@ -26,5 +30,7 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 .vercel
+
+# typescript
 *.tsbuildinfo
 next-env.d.ts
