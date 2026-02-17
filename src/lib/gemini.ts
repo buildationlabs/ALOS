@@ -3,7 +3,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 export async function generateBriefing(userName: string, urgentCases: number, highRiskCases: number) {
-    const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
     const prompt = `
     Create a short, professional, and slightly urgent legal briefing for a lawyer named ${userName}.
@@ -26,7 +26,7 @@ export async function generateBriefing(userName: string, urgentCases: number, hi
 }
 
 export async function generateRecommendation(caseTitle: string, riskFactors: string[]) {
-    const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
     const prompt = `
     Generate a specific, actionable legal recommendation for the case "${caseTitle}".

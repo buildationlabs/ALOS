@@ -1,31 +1,34 @@
 import { createClient } from "@/utils/supabase/server";
 import { generateBriefing } from "@/lib/gemini";
+import { getUserProfile } from "@/lib/getUserProfile";
 import { ActiveCasesTable } from "@/components/dashboard/ActiveCasesTable";
 import { AIBriefingCard } from "@/components/dashboard/AIBriefingCard";
 import { MetricCard } from "@/components/dashboard/MetricCard";
+import { BillingOverview } from "@/components/dashboard/BillingOverview";
 import Link from "next/link";
-import { AlertTriangle, Briefcase, FileText, Clock } from "lucide-react";
+import {
+    AlertTriangle,
+    Briefcase,
+    FileText,
+    Clock,
+    ShieldAlert,
+    Users,
+    ClipboardList,
+} from "lucide-react";
 import { redirect } from "next/navigation";
 
 export default async function DashboardPage() {
     const supabase = await createClient();
+    const profile = await getUserProfile();
 
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
+    if (!profile) {
         redirect("/login");
     }
 
-    // Fetch user profile for name
-    const { data: profile } = await supabase
-        .from("users")
-        .select("name, role")
-        .eq("id", user.id)
-        .single();
+    const userName = profile.name;
+    const userRole = profile.role;
 
-    const userName = profile?.name || "User";
-
-    // Fetch cases
+    // Fetch cases - RLS will handle filtering per role
     const { data: cases } = await supabase
         .from("cases")
         .select("*")
@@ -35,146 +38,310 @@ export default async function DashboardPage() {
 
     // Metrics
     const totalCases = activeCases.length;
-    const highRiskCases = activeCases.filter(c => (c.risk_score || 0) > 60).length;
-    const mediumRiskCases = activeCases.filter(c => (c.risk_score || 0) > 30 && (c.risk_score || 0) <= 60).length;
-    const lowRiskCases = activeCases.filter(c => (c.risk_score || 0) <= 30).length;
+    const highRiskCases = activeCases.filter((c) => (c.risk_score || 0) > 60).length;
+    const mediumRiskCases = activeCases.filter(
+        (c) => (c.risk_score || 0) > 30 && (c.risk_score || 0) <= 60
+    ).length;
+    const lowRiskCases = activeCases.filter((c) => (c.risk_score || 0) <= 30).length;
 
-    // Urgent items (mock for demo)
-    const urgentCount = 2;
+    // Fetch role-specific data
+    let escalationCount = 0;
+    let pendingRecommendations = 0;
 
-    // Generate AI Briefing
-    let briefingText = "";
-    try {
-        briefingText = await generateBriefing(userName, urgentCount, highRiskCases);
-    } catch (e) {
-        console.error("AI Generation failed:", e);
+    // Only fetch escalations if role allows access
+    if (userRole === "managing_partner") {
+        const { count: escCount } = await supabase
+            .from("escalations")
+            .select("*", { count: "exact", head: true })
+            .eq("status", "open");
+        escalationCount = escCount || 0;
     }
+
+    // Only fetch recommendations for legal staff
+    if (["managing_partner", "associate", "paralegal"].includes(userRole)) {
+        const { count: recCount } = await supabase
+            .from("recommendations")
+            .select("*", { count: "exact", head: true })
+            .eq("status", "pending");
+        pendingRecommendations = recCount || 0;
+    }
+
+    // Generate AI Briefing (only for legal staff)
+    let briefingText = "";
+    if (["managing_partner", "associate", "paralegal"].includes(userRole)) {
+        try {
+            briefingText = await generateBriefing(
+                userName,
+                pendingRecommendations,
+                highRiskCases
+            );
+        } catch (e) {
+            console.error("AI Generation failed:", e);
+        }
+    }
+
+    // Role-specific dashboard title
+    const dashboardTitles: Record<string, string> = {
+        managing_partner: "Firm Governance Overview",
+        associate: "My Case Execution",
+        paralegal: "Operational Support Tasks",
+        admin: "Financial & Systems Control",
+    };
 
     return (
         <div className="space-y-6">
-            {/* AI Briefing Section */}
-            <AIBriefingCard
-                userName={userName}
-                urgentCount={urgentCount}
-                riskCount={highRiskCases}
-                briefingText={briefingText}
-            />
+            {/* AI Briefing Section - Legal Roles Only */}
+            {userRole !== "admin" && (
+                <AIBriefingCard
+                    userName={userName}
+                    urgentCount={pendingRecommendations}
+                    riskCount={highRiskCases}
+                    briefingText={briefingText}
+                />
+            )}
 
-            {/* Metrics Grid */}
+            {/* Metrics Grid — STRICT USER ROLE ENFORCEMENT */}
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {/* 1. Case Load / System Users */}
+                {userRole !== "admin" ? (
+                    <MetricCard
+                        title={
+                            userRole === "managing_partner"
+                                ? "Total Firm Cases"
+                                : "My Active Cases"
+                        }
+                        value={totalCases}
+                        trend={totalCases > 0 ? "Active" : "None"}
+                        trendDirection="up"
+                        icon={Briefcase}
+                    />
+                ) : (
+                    <MetricCard
+                        title="System Users"
+                        value="4" // Placeholder for real user count if needed
+                        icon={Users}
+                    />
+                )}
+
+                {/* 2. Risk / Tasks / Doc Status */}
+                {userRole === "managing_partner" && (
+                    <MetricCard
+                        title="High Risk Cases"
+                        value={highRiskCases}
+                        trend={highRiskCases > 0 ? "Needs attention" : "Stable"}
+                        trendDirection="up"
+                        icon={AlertTriangle}
+                        urgent={highRiskCases > 0}
+                    />
+                )}
+                {userRole === "associate" && (
+                    <MetricCard
+                        title="My High Risk Cases"
+                        value={highRiskCases}
+                        trend="Priority Focus"
+                        icon={AlertTriangle}
+                        urgent={highRiskCases > 0}
+                    />
+                )}
+                {userRole === "paralegal" && (
+                    <MetricCard
+                        title="Pending Tasks"
+                        value={5} // Placeholder for task count
+                        trend="Due this week"
+                        icon={ClipboardList}
+                    />
+                )}
+                {userRole === "admin" && (
+                    <MetricCard
+                        title="Pending Invoices"
+                        value={3} // Placeholder or fetched real data
+                        trend="Needs follow-up"
+                        icon={FileText}
+                        urgent={true}
+                    />
+                )}
+
+                {/* 3. Governance / Ops Stats */}
+                {userRole === "managing_partner" && (
+                    <MetricCard
+                        title="Open Escalations"
+                        value={escalationCount}
+                        icon={ShieldAlert}
+                        urgent={escalationCount > 0}
+                        className={
+                            escalationCount > 0 ? "bg-red-50 border-danger" : ""
+                        }
+                    />
+                )}
+                {userRole !== "managing_partner" && userRole !== "admin" && (
+                    <MetricCard
+                        title="Pending Actions"
+                        value={pendingRecommendations}
+                        icon={Clock}
+                        urgent={pendingRecommendations > 0}
+                    />
+                )}
+                {userRole === "admin" && (
+                    <MetricCard
+                        title="Monthly Revenue"
+                        value="$45k"
+                        trend="+12% from last month"
+                        trendDirection="up"
+                        icon={Clock} // Reusing clock, ideally replace with Chart icon
+                    />
+                )}
+
+                {/* 4. Common / Doc Stats */}
                 <MetricCard
-                    title="Active Cases"
-                    value={totalCases}
-                    trend="2 new"
+                    title={userRole === "admin" ? "Total Invoices" : "Documents Pending"}
+                    value={userRole === "admin" ? "128" : "5"}
+                    trend="This Week"
                     trendDirection="up"
-                    icon={Briefcase}
-                />
-                <MetricCard
-                    title="Urgent Deadlines"
-                    value={urgentCount}
-                    icon={Clock}
-                    urgent={true}
-                    className="bg-red-50 border-danger"
-                />
-                <MetricCard
-                    title="High Risk Cases"
-                    value={highRiskCases}
-                    trend={highRiskCases > 0 ? "Increased" : "Stable"}
-                    trendDirection="up"
-                    icon={AlertTriangle}
-                    urgent={highRiskCases > 0}
-                />
-                <MetricCard
-                    title="Documents Pending"
-                    value="5"
-                    trend="3 uploaded"
-                    trendDirection="down"
                     icon={FileText}
                 />
             </div>
 
             {/* Main Content Area */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Left Column: Active Cases Table */}
+                {/* Left Column: Role-Specific Content */}
                 <div className="lg:col-span-2">
-                    <ActiveCasesTable cases={activeCases} />
+                    <div className="mb-4">
+                        <h2 className="text-lg font-semibold text-gray-900">
+                            {dashboardTitles[userRole] || "Dashboard"}
+                        </h2>
+                    </div>
+
+                    {/* MANAGING PARTNER & ASSOCIATE: See Cases */}
+                    {(userRole === "managing_partner" || userRole === "associate") && (
+                        <ActiveCasesTable cases={activeCases} />
+                    )}
+
+                    {/* PARALEGAL: See Tasks (Placeholder for now) */}
+                    {userRole === "paralegal" && (
+                        <ActiveCasesTable cases={activeCases} /> // Can swap for TaskTable later
+                    )}
+
+                    {/* ADMIN: See Billing Overview */}
+                    {userRole === "admin" && <BillingOverview />}
                 </div>
 
-                {/* Right Column: Risk Distribution / Quick Actions */}
+                {/* Right Column: Widgets */}
                 <div className="space-y-8">
-                    {/* Risk Distribution Card */}
-                    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                        <h3 className="text-lg font-medium text-gray-900 mb-4">Risk Overview</h3>
-                        <div className="space-y-4">
-                            <div className="relative pt-1">
-                                <div className="flex mb-2 items-center justify-between">
-                                    <div>
-                                        <span className="text-xs font-semibold inline-block py-1 px-2 uppercase rounded-full text-red-600 bg-red-200">
-                                            High Risk ({highRiskCases})
-                                        </span>
-                                    </div>
-                                    <div className="text-right">
-                                        <span className="text-xs font-semibold inline-block text-red-600">
-                                            {totalCases > 0 ? Math.round((highRiskCases / totalCases) * 100) : 0}%
-                                        </span>
-                                    </div>
-                                </div>
-                                <div className="overflow-hidden h-2 mb-4 text-xs flex rounded bg-red-100">
-                                    <div style={{ width: `${totalCases > 0 ? (highRiskCases / totalCases) * 100 : 0}%` }} className="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-danger"></div>
-                                </div>
-                            </div>
+                    {/* Risk Distribution - ONLY valid for Managing Partner (Firm-wide) or Associate (My Risk) */}
+                    {/* Admin & Paralegal do NOT see risk analytics */}
+                    {(userRole === "managing_partner" || userRole === "associate") && (
+                        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                            <h3 className="text-lg font-medium text-gray-900 mb-4">
+                                {userRole === "managing_partner"
+                                    ? "Firm Risk Distribution"
+                                    : "My Case Risk Profile"}
+                            </h3>
+                            <div className="space-y-4">
+                                {/* Risk Bars */}
+                                {["High", "Medium", "Low"].map((level) => {
+                                    const count =
+                                        level === "High"
+                                            ? highRiskCases
+                                            : level === "Medium"
+                                                ? mediumRiskCases
+                                                : lowRiskCases;
+                                    const color =
+                                        level === "High"
+                                            ? "red"
+                                            : level === "Medium"
+                                                ? "yellow"
+                                                : "green";
+                                    const percentage =
+                                        totalCases > 0
+                                            ? Math.round((count / totalCases) * 100)
+                                            : 0;
 
-                            <div className="relative pt-1">
-                                <div className="flex mb-2 items-center justify-between">
-                                    <div>
-                                        <span className="text-xs font-semibold inline-block py-1 px-2 uppercase rounded-full text-yellow-600 bg-yellow-200">
-                                            Medium Risk ({mediumRiskCases})
-                                        </span>
-                                    </div>
-                                    <div className="text-right">
-                                        <span className="text-xs font-semibold inline-block text-yellow-600">
-                                            {totalCases > 0 ? Math.round((mediumRiskCases / totalCases) * 100) : 0}%
-                                        </span>
-                                    </div>
-                                </div>
-                                <div className="overflow-hidden h-2 mb-4 text-xs flex rounded bg-yellow-100">
-                                    <div style={{ width: `${totalCases > 0 ? (mediumRiskCases / totalCases) * 100 : 0}%` }} className="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-warning"></div>
-                                </div>
-                            </div>
+                                    // Map color names to Tailwind classes classes carefully
+                                    const bgClass =
+                                        level === "High"
+                                            ? "bg-red-200 text-red-600"
+                                            : level === "Medium"
+                                                ? "bg-yellow-200 text-yellow-600"
+                                                : "bg-green-200 text-green-600";
 
-                            <div className="relative pt-1">
-                                <div className="flex mb-2 items-center justify-between">
-                                    <div>
-                                        <span className="text-xs font-semibold inline-block py-1 px-2 uppercase rounded-full text-green-600 bg-green-200">
-                                            Low Risk ({lowRiskCases})
-                                        </span>
-                                    </div>
-                                    <div className="text-right">
-                                        <span className="text-xs font-semibold inline-block text-green-600">
-                                            {totalCases > 0 ? Math.round((lowRiskCases / totalCases) * 100) : 0}%
-                                        </span>
-                                    </div>
-                                </div>
-                                <div className="overflow-hidden h-2 mb-4 text-xs flex rounded bg-green-100">
-                                    <div style={{ width: `${totalCases > 0 ? (lowRiskCases / totalCases) * 100 : 0}%` }} className="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-success"></div>
-                                </div>
+                                    const barBgClass =
+                                        level === "High" ? "bg-red-100" : level === "Medium" ? "bg-yellow-100" : "bg-green-100";
+
+                                    const fillClass =
+                                        level === "High" ? "bg-red-500" : level === "Medium" ? "bg-yellow-500" : "bg-green-500";
+
+                                    return (
+                                        <div key={level} className="relative pt-1">
+                                            <div className="flex mb-2 items-center justify-between">
+                                                <div>
+                                                    <span
+                                                        className={`text-xs font-semibold inline-block py-1 px-2 uppercase rounded-full ${bgClass}`}
+                                                    >
+                                                        {level} Risk ({count})
+                                                    </span>
+                                                </div>
+                                                <div className="text-right">
+                                                    <span className={`text-xs font-semibold inline-block ${bgClass.split(" ")[1]}`}>
+                                                        {percentage}%
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className={`overflow-hidden h-2 mb-4 text-xs flex rounded ${barBgClass}`}>
+                                                <div
+                                                    style={{ width: `${percentage}%` }}
+                                                    className={`shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center ${fillClass}`}
+                                                ></div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </div>
-                    </div>
+                    )}
 
                     {/* Quick Actions */}
                     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                        <h3 className="text-lg font-medium text-gray-900 mb-4">Quick Actions</h3>
+                        <h3 className="text-lg font-medium text-gray-900 mb-4">
+                            Quick Actions
+                        </h3>
                         <div className="space-y-3">
-                            <Link
-                                href="/cases/new"
-                                className="w-full flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
-                            >
-                                + New Case
-                            </Link>
-                            <button className="w-full flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
-                                Upload Document
-                            </button>
+                            {/* MP & Associate: New Case */}
+                            {(userRole === "managing_partner" ||
+                                userRole === "associate") && (
+                                    <Link
+                                        href="/cases/new"
+                                        className="w-full flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
+                                    >
+                                        + New Case
+                                    </Link>
+                                )}
+
+                            {/* Paralegal: Upload Doc */}
+                            {userRole === "paralegal" && (
+                                <button className="w-full flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+                                    Upload Document
+                                </button>
+                            )}
+
+                            {/* Admin: Manage Invoice */}
+                            {userRole === "admin" && (
+                                <Link
+                                    href="/billing/new"
+                                    className="w-full flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
+                                >
+                                    + New Invoice
+                                </Link>
+                            )}
+
+                            {/* Admin: Go to Settings */}
+                            {userRole === "admin" && (
+                                <Link
+                                    href="/settings"
+                                    className="w-full flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
+                                >
+                                    System Settings
+                                </Link>
+                            )}
                         </div>
                     </div>
                 </div>

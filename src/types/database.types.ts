@@ -290,25 +290,31 @@ export interface Database {
                 Row: {
                     created_at: string | null
                     email: string
+                    firm_name: string | null
                     id: string
                     name: string
                     role: Database["public"]["Enums"]["user_role"]
+                    trial_expires_at: string | null
                     updated_at: string | null
                 }
                 Insert: {
                     created_at?: string | null
                     email: string
+                    firm_name?: string | null
                     id: string
                     name: string
                     role?: Database["public"]["Enums"]["user_role"]
+                    trial_expires_at?: string | null
                     updated_at?: string | null
                 }
                 Update: {
                     created_at?: string | null
                     email?: string
+                    firm_name?: string | null
                     id?: string
                     name?: string
                     role?: Database["public"]["Enums"]["user_role"]
+                    trial_expires_at?: string | null
                     updated_at?: string | null
                 }
                 Relationships: []
