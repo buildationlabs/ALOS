@@ -15,6 +15,7 @@ import {
     ShieldAlert,
     Receipt,
     ClipboardList,
+    Activity,
 } from "lucide-react";
 import { useState } from "react";
 import { useUser } from "@/components/providers/UserProvider";
@@ -93,6 +94,12 @@ const navigation: NavItem[] = [
         name: "Billing",
         href: "/billing",
         icon: Receipt,
+        roles: ["managing_partner", "admin"],
+    },
+    {
+        name: "Automation",
+        href: "/automation",
+        icon: Activity,
         roles: ["managing_partner", "admin"],
     },
     {

@@ -18,14 +18,18 @@ export function ActiveCasesTable({ cases }: ActiveCasesTableProps) {
                 </Link>
             </div>
             <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
+                <table className="min-w-full divide-y divide-gray-200" style={{ tableLayout: "fixed" }}>
+                    <colgroup>
+                        <col style={{ width: "30%" }} />
+                        <col style={{ width: "18%" }} />
+                        <col style={{ width: "20%" }} />
+                        <col style={{ width: "18%" }} />
+                        <col style={{ width: "14%" }} />
+                    </colgroup>
                     <thead className="bg-gray-50">
                         <tr>
                             <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Case Name
-                            </th>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Client
                             </th>
                             <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Assessment
@@ -46,12 +50,9 @@ export function ActiveCasesTable({ cases }: ActiveCasesTableProps) {
                             const risk = c.risk_score || 0;
                             return (
                                 <tr key={c.id} className="hover:bg-gray-50 transition-colors">
-                                    <td className="px-6 py-4 whitespace-nowrap">
-                                        <div className="text-sm font-medium text-gray-900">{c.client_name}</div>
-                                        <div className="text-xs text-gray-500 capitalize">{c.case_type}</div>
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                        {c.client_name}
+                                    <td className="px-6 py-4">
+                                        <div className="text-sm font-medium text-gray-900 truncate">{c.client_name}</div>
+                                        <div className="text-xs text-gray-500 capitalize truncate">{c.case_type}</div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                         <span className={clsx(
@@ -69,7 +70,7 @@ export function ActiveCasesTable({ cases }: ActiveCasesTableProps) {
                                         <div className="flex items-center">
                                             <div
                                                 className={clsx(
-                                                    "h-2.5 w-2.5 rounded-full mr-2",
+                                                    "h-2.5 w-2.5 rounded-full mr-2 flex-shrink-0",
                                                     risk > 60
                                                         ? "bg-danger animate-pulse"
                                                         : risk > 30
@@ -90,7 +91,7 @@ export function ActiveCasesTable({ cases }: ActiveCasesTableProps) {
                         })}
                         {cases.length === 0 && (
                             <tr>
-                                <td colSpan={6} className="px-6 py-8 text-center text-gray-500 text-sm">
+                                <td colSpan={5} className="px-6 py-8 text-center text-gray-500 text-sm">
                                     No active cases found.
                                 </td>
                             </tr>

@@ -35,6 +35,7 @@ export default async function DashboardPage() {
         .order("risk_score", { ascending: false });
 
     const activeCases = cases || [];
+    const displayedCases = activeCases.slice(0, 10);
 
     // Metrics
     const totalCases = activeCases.length;
@@ -222,12 +223,12 @@ export default async function DashboardPage() {
 
                     {/* MANAGING PARTNER & ASSOCIATE: See Cases */}
                     {(userRole === "managing_partner" || userRole === "associate") && (
-                        <ActiveCasesTable cases={activeCases} />
+                        <ActiveCasesTable cases={displayedCases} />
                     )}
 
                     {/* PARALEGAL: See Tasks (Placeholder for now) */}
                     {userRole === "paralegal" && (
-                        <ActiveCasesTable cases={activeCases} />
+                        <ActiveCasesTable cases={displayedCases} />
                     )}
 
                     {/* ADMIN: See Billing Overview */}

@@ -6,7 +6,12 @@ export type Json =
     | { [key: string]: Json | undefined }
     | Json[]
 
-export interface Database {
+export type Database = {
+    // Allows to automatically instantiate createClient with right options
+    // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+    __InternalSupabase: {
+        PostgrestVersion: "14.1"
+    }
     public: {
         Tables: {
             activities: {
@@ -39,6 +44,13 @@ export interface Database {
                         foreignKeyName: "activities_case_id_fkey"
                         columns: ["case_id"]
                         isOneToOne: false
+                        referencedRelation: "case_billing_summary"
+                        referencedColumns: ["id"]
+                    },
+                    {
+                        foreignKeyName: "activities_case_id_fkey"
+                        columns: ["case_id"]
+                        isOneToOne: false
                         referencedRelation: "cases"
                         referencedColumns: ["id"]
                     },
@@ -48,7 +60,101 @@ export interface Database {
                         isOneToOne: false
                         referencedRelation: "users"
                         referencedColumns: ["id"]
-                    }
+                    },
+                ]
+            }
+            audit_log: {
+                Row: {
+                    action: string
+                    created_at: string | null
+                    id: string
+                    new_data: Json | null
+                    old_data: Json | null
+                    record_id: string | null
+                    table_name: string
+                    user_id: string | null
+                }
+                Insert: {
+                    action: string
+                    created_at?: string | null
+                    id?: string
+                    new_data?: Json | null
+                    old_data?: Json | null
+                    record_id?: string | null
+                    table_name: string
+                    user_id?: string | null
+                }
+                Update: {
+                    action?: string
+                    created_at?: string | null
+                    id?: string
+                    new_data?: Json | null
+                    old_data?: Json | null
+                    record_id?: string | null
+                    table_name?: string
+                    user_id?: string | null
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "audit_log_user_id_fkey"
+                        columns: ["user_id"]
+                        isOneToOne: false
+                        referencedRelation: "users"
+                        referencedColumns: ["id"]
+                    },
+                ]
+            }
+            automation_rules: {
+                Row: {
+                    action_type: string
+                    conditions: Json | null
+                    created_at: string | null
+                    created_by: string | null
+                    description: string | null
+                    id: string
+                    is_active: boolean | null
+                    last_triggered_at: string | null
+                    name: string
+                    trigger_count: number | null
+                    trigger_type: string
+                    updated_at: string | null
+                }
+                Insert: {
+                    action_type: string
+                    conditions?: Json | null
+                    created_at?: string | null
+                    created_by?: string | null
+                    description?: string | null
+                    id?: string
+                    is_active?: boolean | null
+                    last_triggered_at?: string | null
+                    name: string
+                    trigger_count?: number | null
+                    trigger_type: string
+                    updated_at?: string | null
+                }
+                Update: {
+                    action_type?: string
+                    conditions?: Json | null
+                    created_at?: string | null
+                    created_by?: string | null
+                    description?: string | null
+                    id?: string
+                    is_active?: boolean | null
+                    last_triggered_at?: string | null
+                    name?: string
+                    trigger_count?: number | null
+                    trigger_type?: string
+                    updated_at?: string | null
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "automation_rules_created_by_fkey"
+                        columns: ["created_by"]
+                        isOneToOne: false
+                        referencedRelation: "users"
+                        referencedColumns: ["id"]
+                    },
                 ]
             }
             cases: {
@@ -113,7 +219,7 @@ export interface Database {
                         isOneToOne: false
                         referencedRelation: "users"
                         referencedColumns: ["id"]
-                    }
+                    },
                 ]
             }
             documents: {
@@ -155,6 +261,13 @@ export interface Database {
                         foreignKeyName: "documents_case_id_fkey"
                         columns: ["case_id"]
                         isOneToOne: false
+                        referencedRelation: "case_billing_summary"
+                        referencedColumns: ["id"]
+                    },
+                    {
+                        foreignKeyName: "documents_case_id_fkey"
+                        columns: ["case_id"]
+                        isOneToOne: false
                         referencedRelation: "cases"
                         referencedColumns: ["id"]
                     },
@@ -164,7 +277,125 @@ export interface Database {
                         isOneToOne: false
                         referencedRelation: "users"
                         referencedColumns: ["id"]
-                    }
+                    },
+                ]
+            }
+            email_logs: {
+                Row: {
+                    body: string
+                    case_id: string | null
+                    created_at: string | null
+                    email_type: string
+                    error_message: string | null
+                    id: string
+                    invoice_id: string | null
+                    metadata: Json | null
+                    recipient_email: string
+                    recipient_name: string | null
+                    sent_at: string | null
+                    status: string
+                    subject: string
+                }
+                Insert: {
+                    body: string
+                    case_id?: string | null
+                    created_at?: string | null
+                    email_type?: string
+                    error_message?: string | null
+                    id?: string
+                    invoice_id?: string | null
+                    metadata?: Json | null
+                    recipient_email: string
+                    recipient_name?: string | null
+                    sent_at?: string | null
+                    status?: string
+                    subject: string
+                }
+                Update: {
+                    body?: string
+                    case_id?: string | null
+                    created_at?: string | null
+                    email_type?: string
+                    error_message?: string | null
+                    id?: string
+                    invoice_id?: string | null
+                    metadata?: Json | null
+                    recipient_email?: string
+                    recipient_name?: string | null
+                    sent_at?: string | null
+                    status?: string
+                    subject?: string
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "email_logs_case_id_fkey"
+                        columns: ["case_id"]
+                        isOneToOne: false
+                        referencedRelation: "case_billing_summary"
+                        referencedColumns: ["id"]
+                    },
+                    {
+                        foreignKeyName: "email_logs_case_id_fkey"
+                        columns: ["case_id"]
+                        isOneToOne: false
+                        referencedRelation: "cases"
+                        referencedColumns: ["id"]
+                    },
+                    {
+                        foreignKeyName: "email_logs_invoice_id_fkey"
+                        columns: ["invoice_id"]
+                        isOneToOne: false
+                        referencedRelation: "invoices"
+                        referencedColumns: ["id"]
+                    },
+                ]
+            }
+            escalation_notifications: {
+                Row: {
+                    created_at: string | null
+                    escalation_id: string
+                    id: string
+                    is_read: boolean | null
+                    message: string
+                    read_at: string | null
+                    recipient_id: string
+                    severity: string
+                }
+                Insert: {
+                    created_at?: string | null
+                    escalation_id: string
+                    id?: string
+                    is_read?: boolean | null
+                    message: string
+                    read_at?: string | null
+                    recipient_id: string
+                    severity?: string
+                }
+                Update: {
+                    created_at?: string | null
+                    escalation_id?: string
+                    id?: string
+                    is_read?: boolean | null
+                    message?: string
+                    read_at?: string | null
+                    recipient_id?: string
+                    severity?: string
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "escalation_notifications_escalation_id_fkey"
+                        columns: ["escalation_id"]
+                        isOneToOne: false
+                        referencedRelation: "escalations"
+                        referencedColumns: ["id"]
+                    },
+                    {
+                        foreignKeyName: "escalation_notifications_recipient_id_fkey"
+                        columns: ["recipient_id"]
+                        isOneToOne: false
+                        referencedRelation: "users"
+                        referencedColumns: ["id"]
+                    },
                 ]
             }
             escalations: {
@@ -206,6 +437,13 @@ export interface Database {
                         foreignKeyName: "escalations_case_id_fkey"
                         columns: ["case_id"]
                         isOneToOne: false
+                        referencedRelation: "case_billing_summary"
+                        referencedColumns: ["id"]
+                    },
+                    {
+                        foreignKeyName: "escalations_case_id_fkey"
+                        columns: ["case_id"]
+                        isOneToOne: false
                         referencedRelation: "cases"
                         referencedColumns: ["id"]
                     },
@@ -229,7 +467,164 @@ export interface Database {
                         isOneToOne: false
                         referencedRelation: "recommendations"
                         referencedColumns: ["id"]
-                    }
+                    },
+                ]
+            }
+            invoices: {
+                Row: {
+                    amount: number
+                    case_id: string
+                    client_name: string
+                    created_at: string | null
+                    due_date: string | null
+                    generated_by: string | null
+                    id: string
+                    line_items: Json | null
+                    notes: string | null
+                    paid_at: string | null
+                    sent_at: string | null
+                    status: string
+                    updated_at: string | null
+                }
+                Insert: {
+                    amount?: number
+                    case_id: string
+                    client_name: string
+                    created_at?: string | null
+                    due_date?: string | null
+                    generated_by?: string | null
+                    id?: string
+                    line_items?: Json | null
+                    notes?: string | null
+                    paid_at?: string | null
+                    sent_at?: string | null
+                    status?: string
+                    updated_at?: string | null
+                }
+                Update: {
+                    amount?: number
+                    case_id?: string
+                    client_name?: string
+                    created_at?: string | null
+                    due_date?: string | null
+                    generated_by?: string | null
+                    id?: string
+                    line_items?: Json | null
+                    notes?: string | null
+                    paid_at?: string | null
+                    sent_at?: string | null
+                    status?: string
+                    updated_at?: string | null
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "invoices_case_id_fkey"
+                        columns: ["case_id"]
+                        isOneToOne: false
+                        referencedRelation: "case_billing_summary"
+                        referencedColumns: ["id"]
+                    },
+                    {
+                        foreignKeyName: "invoices_case_id_fkey"
+                        columns: ["case_id"]
+                        isOneToOne: false
+                        referencedRelation: "cases"
+                        referencedColumns: ["id"]
+                    },
+                ]
+            }
+            payment_reminders: {
+                Row: {
+                    id: string
+                    invoice_id: string
+                    next_reminder_at: string | null
+                    reminder_number: number
+                    sent_at: string | null
+                    status: string | null
+                }
+                Insert: {
+                    id?: string
+                    invoice_id: string
+                    next_reminder_at?: string | null
+                    reminder_number?: number
+                    sent_at?: string | null
+                    status?: string | null
+                }
+                Update: {
+                    id?: string
+                    invoice_id?: string
+                    next_reminder_at?: string | null
+                    reminder_number?: number
+                    sent_at?: string | null
+                    status?: string | null
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "payment_reminders_invoice_id_fkey"
+                        columns: ["invoice_id"]
+                        isOneToOne: false
+                        referencedRelation: "invoices"
+                        referencedColumns: ["id"]
+                    },
+                ]
+            }
+            performance_metrics: {
+                Row: {
+                    activities_logged: number | null
+                    avg_response_hours: number | null
+                    cases_closed: number | null
+                    computed_at: string | null
+                    documents_processed: number | null
+                    escalation_count: number | null
+                    id: string
+                    missed_deadlines: number | null
+                    period_end: string
+                    period_start: string
+                    revenue_generated: number | null
+                    risk_score_avg: number | null
+                    total_cases: number | null
+                    user_id: string
+                }
+                Insert: {
+                    activities_logged?: number | null
+                    avg_response_hours?: number | null
+                    cases_closed?: number | null
+                    computed_at?: string | null
+                    documents_processed?: number | null
+                    escalation_count?: number | null
+                    id?: string
+                    missed_deadlines?: number | null
+                    period_end: string
+                    period_start: string
+                    revenue_generated?: number | null
+                    risk_score_avg?: number | null
+                    total_cases?: number | null
+                    user_id: string
+                }
+                Update: {
+                    activities_logged?: number | null
+                    avg_response_hours?: number | null
+                    cases_closed?: number | null
+                    computed_at?: string | null
+                    documents_processed?: number | null
+                    escalation_count?: number | null
+                    id?: string
+                    missed_deadlines?: number | null
+                    period_end?: string
+                    period_start?: string
+                    revenue_generated?: number | null
+                    risk_score_avg?: number | null
+                    total_cases?: number | null
+                    user_id?: string
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "performance_metrics_user_id_fkey"
+                        columns: ["user_id"]
+                        isOneToOne: false
+                        referencedRelation: "users"
+                        referencedColumns: ["id"]
+                    },
                 ]
             }
             recommendations: {
@@ -242,7 +637,9 @@ export interface Database {
                     description: string
                     due_at: string | null
                     id: string
-                    priority: Database["public"]["Enums"]["recommendation_priority"] | null
+                    priority:
+                    | Database["public"]["Enums"]["recommendation_priority"]
+                    | null
                     status: Database["public"]["Enums"]["recommendation_status"] | null
                 }
                 Insert: {
@@ -254,7 +651,9 @@ export interface Database {
                     description: string
                     due_at?: string | null
                     id?: string
-                    priority?: Database["public"]["Enums"]["recommendation_priority"] | null
+                    priority?:
+                    | Database["public"]["Enums"]["recommendation_priority"]
+                    | null
                     status?: Database["public"]["Enums"]["recommendation_status"] | null
                 }
                 Update: {
@@ -266,7 +665,9 @@ export interface Database {
                     description?: string
                     due_at?: string | null
                     id?: string
-                    priority?: Database["public"]["Enums"]["recommendation_priority"] | null
+                    priority?:
+                    | Database["public"]["Enums"]["recommendation_priority"]
+                    | null
                     status?: Database["public"]["Enums"]["recommendation_status"] | null
                 }
                 Relationships: [
@@ -281,9 +682,16 @@ export interface Database {
                         foreignKeyName: "recommendations_case_id_fkey"
                         columns: ["case_id"]
                         isOneToOne: false
+                        referencedRelation: "case_billing_summary"
+                        referencedColumns: ["id"]
+                    },
+                    {
+                        foreignKeyName: "recommendations_case_id_fkey"
+                        columns: ["case_id"]
+                        isOneToOne: false
                         referencedRelation: "cases"
                         referencedColumns: ["id"]
-                    }
+                    },
                 ]
             }
             users: {
@@ -321,10 +729,28 @@ export interface Database {
             }
         }
         Views: {
-            [_ in never]: never
+            case_billing_summary: {
+                Row: {
+                    billing_amount: number | null
+                    billing_status: Database["public"]["Enums"]["billing_status"] | null
+                    case_type: Database["public"]["Enums"]["case_type"] | null
+                    client_name: string | null
+                    created_at: string | null
+                    id: string | null
+                    primary_lawyer_name: string | null
+                    status: Database["public"]["Enums"]["case_status"] | null
+                }
+                Relationships: []
+            }
         }
         Functions: {
-            [_ in never]: never
+            auto_generate_invoice: { Args: { p_case_id: string }; Returns: string }
+            check_escalation_48hr: { Args: never; Returns: Json }
+            compute_user_performance: {
+                Args: { p_end: string; p_start: string; p_user_id: string }
+                Returns: undefined
+            }
+            recalculate_risk_scores: { Args: never; Returns: Json }
         }
         Enums: {
             activity_type: "note" | "hearing" | "filing" | "call" | "email" | "other"
@@ -342,3 +768,120 @@ export interface Database {
         }
     }
 }
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+    DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+    TableName extends DefaultSchemaTableNameOrOptions extends {
+        schema: keyof DatabaseWithoutInternals
+    }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+}
+    ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+            Row: infer R
+        }
+    ? R
+    : never
+    : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+            Row: infer R
+        }
+    ? R
+    : never
+    : never
+
+export type TablesInsert<
+    DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+    TableName extends DefaultSchemaTableNameOrOptions extends {
+        schema: keyof DatabaseWithoutInternals
+    }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+}
+    ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+        Insert: infer I
+    }
+    ? I
+    : never
+    : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+    }
+    ? I
+    : never
+    : never
+
+export type TablesUpdate<
+    DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+    TableName extends DefaultSchemaTableNameOrOptions extends {
+        schema: keyof DatabaseWithoutInternals
+    }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+}
+    ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+        Update: infer U
+    }
+    ? U
+    : never
+    : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+    }
+    ? U
+    : never
+    : never
+
+export type Enums<
+    DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+    EnumName extends DefaultSchemaEnumNameOrOptions extends {
+        schema: keyof DatabaseWithoutInternals
+    }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+}
+    ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+    : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+    PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+    CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+        schema: keyof DatabaseWithoutInternals
+    }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+}
+    ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+    : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
