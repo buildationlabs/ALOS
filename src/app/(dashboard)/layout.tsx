@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { UserProvider } from "@/components/providers/UserProvider";
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { CortexChat } from "@/components/cortex/CortexChat";
 
 export default async function DashboardLayout({
     children,
@@ -26,6 +27,7 @@ export default async function DashboardLayout({
                     </main>
                 </div>
             </div>
+            <CortexChat />
         </UserProvider>
     );
 }

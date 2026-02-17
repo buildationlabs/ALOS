@@ -1,0 +1,137 @@
+"use client";
+
+import { useChat } from 'ai/react';
+import { useState, useRef, useEffect } from 'react';
+import {
+    Send,
+    Sparkles,
+    X,
+    MessageSquare,
+    Loader2
+} from 'lucide-react';
+import clsx from 'clsx';
+import { useUser } from '@/components/providers/UserProvider';
+
+export function CortexChat() {
+    const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
+        api: '/api/chat',
+        initialMessages: [
+            {
+                id: 'welcome',
+                role: 'system',
+                content: "How can I assist you with your cases today?"
+            }
+        ]
+    });
+
+    const [isOpen, setIsOpen] = useState(false);
+    const messagesEndRef = useRef<HTMLDivElement>(null);
+    const { user } = useUser();
+
+    // Auto-scroll to bottom of chat
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [messages]);
+
+    if (!user) return null; // Only show for logged in users
+
+    return (
+        <>
+            {/* The Trigger Button */}
+            {!isOpen && (
+                <button
+                    onClick={() => setIsOpen(true)}
+                    className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-black/90 px-4 py-3 text-white shadow-2xl backdrop-blur-md transition-all hover:scale-105 hover:bg-black"
+                >
+                    <Sparkles className="h-5 w-5 text-accent" />
+                    <span className="font-medium text-sm">Ask Cortex</span>
+                </button>
+            )}
+
+            {/* The Chat Window */}
+            <div
+                className={clsx(
+                    "fixed bottom-6 right-6 z-50 flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white/95 shadow-2xl backdrop-blur-xl transition-all duration-300 ease-in-out sm:w-[400px] w-[90vw]",
+                    isOpen
+                        ? "visible opacity-100 translate-y-0 h-[600px]"
+                        : "invisible opacity-0 translate-y-10 h-0 pointer-events-none"
+                )}
+            >
+                {/* Header */}
+                <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/50 px-4 py-3">
+                    <div className="flex items-center gap-2">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-black text-accent">
+                            <Sparkles className="h-4 w-4" />
+                        </div>
+                        <div>
+                            <h3 className="text-sm font-semibold text-gray-900">ALOS Cortex</h3>
+                            <p className="text-xs text-gray-500 flex items-center gap-1">
+                                <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse"></span>
+                                Online • Connected to Firm DB
+                            </p>
+                        </div>
+                    </div>
+                    <button
+                        onClick={() => setIsOpen(false)}
+                        className="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                    >
+                        <X className="h-4 w-4" />
+                    </button>
+                </div>
+
+                {/* Messages Area */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/30">
+                    {messages.filter(m => m.role !== 'system').map((m) => (
+                        <div
+                            key={m.id}
+                            className={clsx(
+                                "flex w-fit max-w-[85%] flex-col gap-1 rounded-2xl px-4 py-2 text-sm",
+                                m.role === 'user'
+                                    ? "self-end bg-black text-white rounded-br-none"
+                                    : "self-start bg-white border border-gray-200 text-gray-800 rounded-bl-none shadow-sm"
+                            )}
+                        >
+                            <p className="whitespace-pre-wrap">{m.content}</p>
+                            {/* If tool calls are displayed in raw form, we might want to hide them or render differently. 
+                                Vercel AI SDK handles tool updates in content usually. */}
+                        </div>
+                    ))}
+                    {isLoading && (
+                        <div className="self-start flex items-center gap-2 bg-white border border-gray-200 px-4 py-2 rounded-2xl rounded-bl-none shadow-sm">
+                            <Loader2 className="h-3 w-3 animate-spin text-gray-400" />
+                            <span className="text-xs text-gray-400">Thinking...</span>
+                        </div>
+                    )}
+                    <div ref={messagesEndRef} />
+                </div>
+
+                {/* Input Area */}
+                <form onSubmit={handleSubmit} className="border-t border-gray-100 bg-white p-3">
+                    <div className="relative flex items-center">
+                        <input
+                            value={input}
+                            onChange={handleInputChange}
+                            placeholder="Ask about a case, deadline, or draft..."
+                            className="w-full rounded-xl border-0 bg-gray-100 py-3 pl-4 pr-10 text-sm focus:ring-2 focus:ring-black placeholder:text-gray-400"
+                            autoFocus
+                        />
+                        <button
+                            type="submit"
+                            disabled={isLoading || !input.trim()}
+                            className="absolute right-2 rounded-lg p-2 text-gray-400 hover:text-black disabled:opacity-50"
+                        >
+                            {isLoading ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                                <Send className="h-4 w-4" />
+                            )}
+                        </button>
+                    </div>
+                    <div className="mt-2 flex justify-center text-[10px] text-gray-400">
+                        Press Enter to send • Confidential & Privileged
+                    </div>
+                </form>
+            </div>
+        </>
+    );
+}
