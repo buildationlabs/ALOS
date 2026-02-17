@@ -6,34 +6,45 @@ import {
     Send,
     Sparkles,
     X,
-    MessageSquare,
     Loader2
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useUser } from '@/components/providers/UserProvider';
 
 export function CortexChat() {
-    const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
-        api: '/api/chat',
-        initialMessages: [
-            {
-                id: 'welcome',
-                role: 'system',
-                content: "How can I assist you with your cases today?"
-            }
-        ]
+    const { messages, sendMessage, status } = useChat({
+        id: 'cortex-chat',
     });
 
     const [isOpen, setIsOpen] = useState(false);
+    const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
-    const { user } = useUser();
+    const user = useUser();
+
+    const isLoading = status === 'submitted' || status === 'streaming';
 
     // Auto-scroll to bottom of chat
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
+    const handleFormSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!input.trim() || isLoading) return;
+        sendMessage({ text: input });
+        setInput('');
+    };
+
     if (!user) return null; // Only show for logged in users
+
+    // Helper to extract text content from message parts
+    const getMessageText = (m: (typeof messages)[number]) => {
+        if (!m.parts) return '';
+        return m.parts
+            .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
+            .map(p => p.text)
+            .join('');
+    };
 
     return (
         <>
@@ -81,7 +92,13 @@ export function CortexChat() {
 
                 {/* Messages Area */}
                 <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/30">
-                    {messages.filter(m => m.role !== 'system').map((m) => (
+                    {/* Welcome message */}
+                    {messages.length === 0 && (
+                        <div className="flex w-fit max-w-[85%] flex-col gap-1 rounded-2xl px-4 py-2 text-sm self-start bg-white border border-gray-200 text-gray-800 rounded-bl-none shadow-sm">
+                            <p className="whitespace-pre-wrap">How can I assist you with your cases today?</p>
+                        </div>
+                    )}
+                    {messages.map((m) => (
                         <div
                             key={m.id}
                             className={clsx(
@@ -91,9 +108,7 @@ export function CortexChat() {
                                     : "self-start bg-white border border-gray-200 text-gray-800 rounded-bl-none shadow-sm"
                             )}
                         >
-                            <p className="whitespace-pre-wrap">{m.content}</p>
-                            {/* If tool calls are displayed in raw form, we might want to hide them or render differently. 
-                                Vercel AI SDK handles tool updates in content usually. */}
+                            <p className="whitespace-pre-wrap">{getMessageText(m)}</p>
                         </div>
                     ))}
                     {isLoading && (
@@ -106,11 +121,11 @@ export function CortexChat() {
                 </div>
 
                 {/* Input Area */}
-                <form onSubmit={handleSubmit} className="border-t border-gray-100 bg-white p-3">
+                <form onSubmit={handleFormSubmit} className="border-t border-gray-100 bg-white p-3">
                     <div className="relative flex items-center">
                         <input
                             value={input}
-                            onChange={handleInputChange}
+                            onChange={(e) => setInput(e.target.value)}
                             placeholder="Ask about a case, deadline, or draft..."
                             className="w-full rounded-xl border-0 bg-gray-100 py-3 pl-4 pr-10 text-sm focus:ring-2 focus:ring-black placeholder:text-gray-400"
                             autoFocus

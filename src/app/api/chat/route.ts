@@ -1,5 +1,5 @@
 import { google } from '@ai-sdk/google';
-import { streamText, tool } from 'ai';
+import { streamText, tool, convertToModelMessages, createUIMessageStreamResponse } from 'ai';
 import { z } from 'zod';
 import { createClient } from '@/utils/supabase/server';
 
@@ -9,6 +9,8 @@ export async function POST(req: Request) {
     const { messages } = await req.json();
 
     const supabase = await createClient();
+
+    const modelMessages = await convertToModelMessages(messages);
 
     const result = streamText({
         model: google('gemini-2.0-flash-001'),
@@ -22,11 +24,11 @@ export async function POST(req: Request) {
     Maintain a professional, concise, and authoritative tone suitable for a high-end law firm.
     Do not be chatty. Get straight to the point.
     `,
-        messages,
+        messages: modelMessages,
         tools: {
             get_recent_cases: tool({
                 description: 'Get the most recent active cases for the firm.',
-                parameters: z.object({
+                inputSchema: z.object({
                     limit: z.number().optional().describe('Number of cases to return (default 5)'),
                 }),
                 execute: async ({ limit = 5 }) => {
@@ -42,7 +44,7 @@ export async function POST(req: Request) {
             }),
             check_deadlines: tool({
                 description: 'Check for upcoming deadlines in the next 7 days.',
-                parameters: z.object({}),
+                inputSchema: z.object({}),
                 execute: async () => {
                     // This is a simplified logic. In a real app, we'd query a deadlines table or filter JSONB
                     const { data, error } = await supabase
@@ -59,5 +61,5 @@ export async function POST(req: Request) {
         },
     });
 
-    return result.toDataStreamResponse();
+    return result.toUIMessageStreamResponse();
 }
