@@ -3,7 +3,7 @@
 import { createClient } from "@/utils/supabase/client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, CheckCircle, Loader2 } from "lucide-react";
+import { ArrowLeft, CheckCircle, Loader2, PlayCircle } from "lucide-react";
 import Link from "next/link";
 import { ALOSLogo } from "@/components/brand/ALOSLogo";
 
@@ -264,10 +264,15 @@ export default function SignupPage() {
                     </form>
 
                     {/* Trial info */}
-                    <div className="mt-6 bg-blue-50 rounded-lg p-4 border border-blue-100">
-                        <p className="text-xs text-blue-800 text-center">
-                            Full access to all ALOS features for 7 days. No credit card required.
-                            After the trial, you will be prompted to choose a plan that fits your firm.
+                    <div className="mt-6 bg-blue-50 rounded-lg p-4 border border-blue-100 text-center">
+                        <p className="text-xs text-blue-800">
+                            Full access to all ALOS features for 7 days.
+                        </p>
+                        <p className="mt-2">
+                            <Link href="/demo" className="text-xs font-semibold text-blue-600 hover:text-blue-800 inline-flex items-center">
+                                <PlayCircle className="h-3 w-3 mr-1" />
+                                Try the Interactive Demo instead
+                            </Link>
                         </p>
                     </div>
 

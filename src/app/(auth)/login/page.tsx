@@ -3,52 +3,14 @@
 import { createClient } from "@/utils/supabase/client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Briefcase, ShieldCheck, User, Loader2, Gavel } from "lucide-react";
-import clsx from "clsx";
+import { Loader2, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { ALOSLogo } from "@/components/brand/ALOSLogo";
 
-const DEMO_ACCOUNTS = [
-    {
-        role: "Associate",
-        sublabel: "Execution Layer",
-        name: "Sarah Okonkwo",
-        email: "sarah@lawfirm.com",
-        icon: Briefcase,
-        color: "bg-blue-500",
-    },
-    {
-        role: "Managing Partner",
-        sublabel: "Governance Layer",
-        name: "John Adeyemi",
-        email: "john@lawfirm.com",
-        icon: Gavel,
-        color: "bg-purple-600",
-    },
-    {
-        role: "Paralegal",
-        sublabel: "Support Layer",
-        name: "David Musa",
-        email: "david@lawfirm.com",
-        icon: User,
-        color: "bg-green-500",
-    },
-    {
-        role: "Admin",
-        sublabel: "Operations Layer",
-        name: "Grace Eze",
-        email: "grace@lawfirm.com",
-        icon: ShieldCheck,
-        color: "bg-orange-500",
-    },
-];
-
 export default function LoginPage() {
     const router = useRouter();
-    const [demoLoading, setDemoLoading] = useState<string | null>(null);
     const [loginLoading, setLoginLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [showDemoAccounts, setShowDemoAccounts] = useState(false);
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -67,25 +29,6 @@ export default function LoginPage() {
         if (error) {
             setError(error.message);
             setLoginLoading(false);
-        } else {
-            router.push("/dashboard");
-            router.refresh();
-        }
-    };
-
-    const handleDemoLogin = async (demoEmail: string) => {
-        setDemoLoading(demoEmail);
-        setError(null);
-        const supabase = createClient();
-
-        const { error } = await supabase.auth.signInWithPassword({
-            email: demoEmail,
-            password: "demo123",
-        });
-
-        if (error) {
-            setError(error.message);
-            setDemoLoading(null);
         } else {
             router.push("/dashboard");
             router.refresh();
@@ -166,58 +109,21 @@ export default function LoginPage() {
                             <div className="w-full border-t border-gray-200" />
                         </div>
                         <div className="relative flex justify-center text-xs">
-                            <button
-                                type="button"
-                                onClick={() => setShowDemoAccounts(!showDemoAccounts)}
-                                className="bg-white px-3 text-gray-500 hover:text-primary cursor-pointer transition-colors"
-                            >
-                                {showDemoAccounts ? "Hide Demo Accounts" : "Quick Demo Access ↓"}
-                            </button>
+                            <span className="px-2 bg-white text-gray-500">
+                                Exploring?
+                            </span>
                         </div>
                     </div>
 
-                    {/* Demo Accounts — collapsible */}
-                    {showDemoAccounts && (
-                        <div className="mt-5 space-y-3">
-                            <p className="text-xs text-gray-500 text-center mb-2">
-                                Click a profile to log in instantly
-                            </p>
-                            {DEMO_ACCOUNTS.map((account) => (
-                                <button
-                                    key={account.email}
-                                    onClick={() => handleDemoLogin(account.email)}
-                                    disabled={!!demoLoading}
-                                    className={clsx(
-                                        "w-full flex items-center p-3 border rounded-lg transition-all hover:shadow-md hover:border-primary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary",
-                                        demoLoading === account.email
-                                            ? "opacity-75 cursor-wait bg-gray-50"
-                                            : "bg-white"
-                                    )}
-                                >
-                                    <div
-                                        className={clsx(
-                                            "flex-shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-white",
-                                            account.color
-                                        )}
-                                    >
-                                        <account.icon className="h-4 w-4" />
-                                    </div>
-                                    <div className="ml-3 text-left">
-                                        <p className="text-sm font-medium text-gray-900">{account.name}</p>
-                                        <p className="text-xs text-gray-500">
-                                            {account.role}
-                                            <span className="text-gray-400 ml-1">· {account.sublabel}</span>
-                                        </p>
-                                    </div>
-                                    {demoLoading === account.email && (
-                                        <div className="ml-auto">
-                                            <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                                        </div>
-                                    )}
-                                </button>
-                            ))}
-                        </div>
-                    )}
+                    {/* Link to Demo Page */}
+                    <div className="mt-6">
+                        <Link
+                            href="/demo"
+                            className="w-full flex items-center justify-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 rounded-md transition-colors"
+                        >
+                            Launch Interactive Demo <ArrowRight className="ml-2 h-4 w-4 text-gray-400" />
+                        </Link>
+                    </div>
 
                     {/* Error */}
                     {error && (

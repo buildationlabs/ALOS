@@ -18,17 +18,29 @@ export default function Icon() {
                     justifyContent: 'center',
                 }}
             >
-                <svg viewBox="0 0 100 120" width="32" height="32" xmlns="http://www.w3.org/2000/svg">
+                <svg width="32" height="32" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
                     <defs>
-                        <linearGradient id="alosGradient" x1="0" y1="0" x2="1" y2="1">
+                        <linearGradient id="shieldGrad" x1="0" y1="0" x2="1" y2="1">
                             <stop offset="0%" stopColor="#0F172A" />
                             <stop offset="100%" stopColor="#1E293B" />
                         </linearGradient>
                     </defs>
-                    <path d="M50 0 L100 20 L100 60 C100 95 75 115 50 120 C25 115 0 95 0 60 L0 20 Z" fill="#0F172A" />
-                    <rect x="35" y="30" width="6" height="45" fill="#FFFFFF" opacity="0.9" />
-                    <rect x="49" y="25" width="6" height="55" fill="#FFFFFF" />
-                    <rect x="63" y="30" width="6" height="45" fill="#FFFFFF" opacity="0.9" />
+
+                    {/* Shield Base */}
+                    <path d="M128 16 
+                   L224 56 
+                   V128 
+                   C224 188 176 228 128 240 
+                   C80 228 32 188 32 128 
+                   V56 Z"
+                        fill="url(#shieldGrad)" />
+
+                    {/* Central Governance Pillar */}
+                    <rect x="116" y="72" width="24" height="96" rx="4" fill="#FFFFFF" />
+
+                    {/* Side Pillars */}
+                    <rect x="84" y="88" width="18" height="72" rx="4" fill="#FFFFFF" opacity="0.85" />
+                    <rect x="154" y="88" width="18" height="72" rx="4" fill="#FFFFFF" opacity="0.85" />
                 </svg>
             </div>
         ),
