@@ -47,6 +47,7 @@ export default async function DashboardPage() {
     // Fetch role-specific data
     let escalationCount = 0;
     let pendingRecommendations = 0;
+    let systemUserCount = 0;
 
     // Only fetch escalations if role allows access
     if (userRole === "managing_partner") {
@@ -64,6 +65,14 @@ export default async function DashboardPage() {
             .select("*", { count: "exact", head: true })
             .eq("status", "pending");
         pendingRecommendations = recCount || 0;
+    }
+
+    // Fetch user count for Admin & MP
+    if (userRole === "admin" || userRole === "managing_partner") {
+        const { count } = await supabase
+            .from("users")
+            .select("*", { count: "exact", head: true });
+        systemUserCount = count || 0;
     }
 
     // Generate AI Briefing (only for legal staff)
@@ -118,7 +127,7 @@ export default async function DashboardPage() {
                 ) : (
                     <MetricCard
                         title="System Users"
-                        value="4" // Placeholder for real user count if needed
+                        value={systemUserCount}
                         icon={Users}
                     />
                 )}
@@ -154,7 +163,7 @@ export default async function DashboardPage() {
                 {userRole === "admin" && (
                     <MetricCard
                         title="Pending Invoices"
-                        value={3} // Placeholder or fetched real data
+                        value={3} // Placeholder
                         trend="Needs follow-up"
                         icon={FileText}
                         urgent={true}
@@ -187,7 +196,7 @@ export default async function DashboardPage() {
                         value="$45k"
                         trend="+12% from last month"
                         trendDirection="up"
-                        icon={Clock} // Reusing clock, ideally replace with Chart icon
+                        icon={Clock}
                     />
                 )}
 
@@ -218,7 +227,7 @@ export default async function DashboardPage() {
 
                     {/* PARALEGAL: See Tasks (Placeholder for now) */}
                     {userRole === "paralegal" && (
-                        <ActiveCasesTable cases={activeCases} /> // Can swap for TaskTable later
+                        <ActiveCasesTable cases={activeCases} />
                     )}
 
                     {/* ADMIN: See Billing Overview */}
@@ -228,7 +237,6 @@ export default async function DashboardPage() {
                 {/* Right Column: Widgets */}
                 <div className="space-y-8">
                     {/* Risk Distribution - ONLY valid for Managing Partner (Firm-wide) or Associate (My Risk) */}
-                    {/* Admin & Paralegal do NOT see risk analytics */}
                     {(userRole === "managing_partner" || userRole === "associate") && (
                         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                             <h3 className="text-lg font-medium text-gray-900 mb-4">
@@ -245,18 +253,11 @@ export default async function DashboardPage() {
                                             : level === "Medium"
                                                 ? mediumRiskCases
                                                 : lowRiskCases;
-                                    const color =
-                                        level === "High"
-                                            ? "red"
-                                            : level === "Medium"
-                                                ? "yellow"
-                                                : "green";
                                     const percentage =
                                         totalCases > 0
                                             ? Math.round((count / totalCases) * 100)
                                             : 0;
 
-                                    // Map color names to Tailwind classes classes carefully
                                     const bgClass =
                                         level === "High"
                                             ? "bg-red-200 text-red-600"

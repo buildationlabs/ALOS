@@ -2,7 +2,6 @@
 
 import { Bell, Search } from "lucide-react";
 import { useUser } from "@/components/providers/UserProvider";
-import { ALOSLogo } from "@/components/brand/ALOSLogo";
 import clsx from "clsx";
 import { useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
