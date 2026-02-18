@@ -14,37 +14,40 @@ export default async function CalendarPage() {
     const { data: cases } = await supabase
         .from('cases')
         .select('id, client_name, case_type, next_hearing_date, filing_deadlines')
-        .not('next_hearing_date', 'is', null);
+        .or('next_hearing_date.not.is.null,filing_deadlines.not.is.null');
 
     // Transform database rows into calendar events
-    const events: CalendarEvent[] = (cases || []).map((c) => {
-        const eventsList = [];
+    const events: CalendarEvent[] = (cases || []).flatMap((c) => {
+        const eventsList: CalendarEvent[] = [];
 
         // 1. Next Hearing
         if (c.next_hearing_date) {
             eventsList.push({
                 id: `hearing-${c.id}`,
                 title: `Hearing: ${c.client_name}`,
-                date: new Date(c.next_hearing_date), // Ensure date object
+                date: new Date(c.next_hearing_date),
                 type: 'hearing' as const,
                 caseId: c.id,
             });
         }
 
-        // 2. Mock Filing Deadline (3 days before hearing)
-        if (c.next_hearing_date) {
-            const deadline = subDays(new Date(c.next_hearing_date), 3);
-            eventsList.push({
-                id: `filing-${c.id}`,
-                title: `File Motions for ${c.client_name}`,
-                date: deadline,
-                type: 'deadline' as const,
-                caseId: c.id,
+        // 2. Filing Deadlines (from JSONB)
+        if (c.filing_deadlines && Array.isArray(c.filing_deadlines)) {
+            (c.filing_deadlines as any[]).forEach((deadline, index) => {
+                if (deadline.date && deadline.description) {
+                    eventsList.push({
+                        id: `deadline-${c.id}-${index}`,
+                        title: `${deadline.description} - ${c.client_name}`,
+                        date: new Date(deadline.date),
+                        type: 'deadline' as const,
+                        caseId: c.id,
+                    });
+                }
             });
         }
 
         return eventsList;
-    }).flat();
+    });
 
     // Add some random "Office" events for fullness (optional/demo)
     const today = new Date();

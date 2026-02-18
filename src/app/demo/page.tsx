@@ -67,7 +67,8 @@ export default function DemoPage() {
         });
 
         if (error) {
-            setError(error.message);
+            console.error("Demo Login Error:", error);
+            setError(`${error.message} (Please ensure demo accounts are created in Supabase Auth with password 'demo123')`);
             setLoading(null);
         } else {
             router.push("/dashboard");
