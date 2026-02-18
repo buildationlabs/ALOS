@@ -141,6 +141,8 @@ export default async function DashboardPage() {
         });
     }
 
+    const isNewFirm = activeCases.length === 0;
+
     let briefingText = "";
     if (userRole !== "admin" && !isNewFirm) {
         try {
@@ -156,8 +158,6 @@ export default async function DashboardPage() {
         paralegal: "Operational Support Tasks",
         admin: "Financial & Systems Control",
     };
-
-    const isNewFirm = activeCases.length === 0;
 
     return (
         <div className="space-y-6">
