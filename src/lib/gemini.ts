@@ -1,18 +1,25 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
+import * as ops from "./operational_tools";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
-export async function generateBriefing(userName: string, urgentCases: number, highRiskCases: number) {
+/**
+ * Behavior 3: Daily AI Brief
+ * Summarizes firm health like a human associate.
+ */
+export async function generateBriefing(userName: string, pendingRecommendations: number, highRiskCases: number) {
     const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
     const prompt = `
-    Create a short, professional, and slightly urgent legal briefing for a lawyer named ${userName}.
-    Context:
-    - ${urgentCases} urgent matters need attention today.
-    - ${highRiskCases} cases are flagged as high risk.
+    Summarize this firm data as a managing partner morning brief.
+    Associate Perspective: Concise, proactive, and "Big Law" professional.
     
-    Tone: "Big Law" professional, concise, actionable. Start with "Good afternoon, ${userName}."
-    Maximum 2 sentences.
+    Data:
+    - Candidate Recommendations for Review: ${pendingRecommendations}
+    - High-Risk Cases (Flagged by Engine): ${highRiskCases}
+    
+    Instruction: Provide 3-5 bullets summarizing the status. Tone: "Good afternoon, ${userName}. Here is your operational brief."
+    Maximum 3 sentences for the whole summary.
   `;
 
     try {
@@ -21,8 +28,101 @@ export async function generateBriefing(userName: string, urgentCases: number, hi
         return response.text();
     } catch (error) {
         console.error("Error generating briefing:", error);
-        return `Good afternoon, ${userName}. You have ${urgentCases} urgent matters and ${highRiskCases} high risk cases requiring your attention.`;
+        return `Good afternoon, ${userName}. Systems are operational. You have ${pendingRecommendations} items for review and ${highRiskCases} matters flagged as high risk.`;
     }
+}
+
+/**
+ * Behavior 5: Tool-Based Natural Language Queries
+ * Translates English -> SQL via specific operational tools.
+ */
+export async function processOperationalQuery(userInput: string) {
+    const model = genAI.getGenerativeModel({
+        model: "gemini-2.0-flash",
+        tools: [
+            {
+                functionDeclarations: [
+                    {
+                        name: "query_matters",
+                        description: "List or filter legal matters/cases.",
+                        parameters: {
+                            type: SchemaType.OBJECT,
+                            properties: {
+                                status: { type: SchemaType.STRING },
+                                risk_level: { type: SchemaType.STRING, enum: ["high", "medium", "low"] }
+                            }
+                        }
+                    },
+                    {
+                        name: "query_deadlines",
+                        description: "Check upcoming hearings or filing deadlines.",
+                        parameters: {
+                            type: SchemaType.OBJECT,
+                            properties: {
+                                daysAhead: { type: SchemaType.NUMBER }
+                            }
+                        }
+                    },
+                    {
+                        name: "query_billing",
+                        description: "Overview of pending or paid invoices.",
+                        parameters: {
+                            type: SchemaType.OBJECT,
+                            properties: {
+                                status: { type: SchemaType.STRING, enum: ["pending", "paid"] }
+                            }
+                        }
+                    }
+                ]
+            }
+        ]
+    });
+
+    const chat = model.startChat();
+    const result = await chat.sendMessage(userInput);
+    const call = result.response.functionCalls()?.[0];
+
+    if (call) {
+        const { name, args } = call;
+        let data;
+        switch (name) {
+            case "query_matters": data = await ops.query_matters(args as any); break;
+            case "query_deadlines": data = await ops.query_deadlines((args as any).daysAhead); break;
+            case "query_billing": data = await ops.query_billing((args as any).status); break;
+        }
+
+        // Feed the data back to LLM for a final natural language answer
+        const finalResult = await chat.sendMessage([
+            {
+                functionResponse: {
+                    name,
+                    response: { data }
+                }
+            }
+        ]);
+        return finalResult.response.text();
+    }
+
+    return result.response.text();
+}
+
+/**
+ * Behavior 4 Helper (Summary logic would go here or in a dedicated service)
+ */
+export async function summarizeDocument(text: string) {
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+    const prompt = `
+        Summarize the following legal document parts into key facts and a timeline. 
+        Focus on: Dates, Parties, and Critical Deadlines. 
+        Exclude: Generic legal boilerplate. 
+        Tone: Legal Associate summary.
+        
+        DOCUMENT TEXT:
+        ${text.substring(0, 15000)}
+    `;
+
+    const result = await model.generateContent(prompt);
+    return result.response.text();
 }
 
 export async function generateRecommendation(caseTitle: string, riskFactors: string[]) {
@@ -41,8 +141,7 @@ export async function generateRecommendation(caseTitle: string, riskFactors: str
 
     try {
         const result = await model.generateContent(prompt);
-        const response = await result.response;
-        const text = response.text();
+        const text = result.response.text();
         // Simple parsing - in production would use more robust JSON parsing
         const jsonMatch = text.match(/\{[\s\S]*\}/);
         if (jsonMatch) {

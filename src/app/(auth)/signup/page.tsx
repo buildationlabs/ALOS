@@ -290,12 +290,6 @@ export default function SignupPage() {
                         <p className="text-xs text-blue-800">
                             Full access to all ALOS features for 7 days.
                         </p>
-                        <p className="mt-2">
-                            <Link href="/demo" className="text-xs font-semibold text-blue-600 hover:text-blue-800 inline-flex items-center">
-                                <PlayCircle className="h-3 w-3 mr-1" />
-                                Try the Interactive Demo instead
-                            </Link>
-                        </p>
                     </div>
 
                     {/* Link to login */}

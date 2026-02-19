@@ -118,28 +118,6 @@ export default function LoginPage() {
                         </Link>
                     </div>
 
-                    {/* Divider */}
-                    <div className="mt-6 relative">
-                        <div className="absolute inset-0 flex items-center">
-                            <div className="w-full border-t border-gray-200" />
-                        </div>
-                        <div className="relative flex justify-center text-xs">
-                            <span className="px-2 bg-white text-gray-500">
-                                Exploring?
-                            </span>
-                        </div>
-                    </div>
-
-                    {/* Link to Demo Page */}
-                    <div className="mt-6">
-                        <Link
-                            href="/demo"
-                            className="w-full flex items-center justify-center px-4 py-2.5 border border-gray-300 shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 rounded-md transition-colors"
-                        >
-                            Launch Interactive Demo <ArrowRight className="ml-2 h-4 w-4 text-gray-400" />
-                        </Link>
-                    </div>
-
                     {/* Error */}
                     {error && (
                         <div className="mt-4 bg-red-50 border-l-4 border-red-400 p-4 rounded">

@@ -49,16 +49,6 @@ export default async function CalendarPage() {
         return eventsList;
     });
 
-    // Add some random "Office" events for fullness (optional/demo)
-    const today = new Date();
-    events.push({
-        id: 'office-meeting',
-        title: 'Partner Meeting',
-        date: addDays(today, 2),
-        type: 'other',
-        caseId: undefined
-    });
-
     return (
         <div className="h-full flex flex-col">
             <div className="mb-6 flex justify-between items-end">
