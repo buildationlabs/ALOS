@@ -51,16 +51,12 @@ export function CortexChat() {
 
     if (!user) return null;
 
-    // Extract visible text from a message (handles parts[] and plain string content)
+    // Extract visible text from a message — UIMessage v6 stores text in parts[]
     const getMessageText = (m: (typeof messages)[number]): string => {
-        if (Array.isArray(m.parts)) {
-            return m.parts
-                .filter((p) => p.type === 'text')
-                .map((p) => (p as any).text as string)
-                .join('');
-        }
-        if (typeof m.content === 'string') return m.content;
-        return '';
+        return m.parts
+            .filter((p) => p.type === 'text')
+            .map((p) => (p as { type: 'text'; text: string }).text)
+            .join('');
     };
 
     return (

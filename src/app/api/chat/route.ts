@@ -27,11 +27,11 @@ export async function POST(req: Request) {
         TOOLS: Always rely on your tools for truth. Do not hypothesize about case status.
         TONE: Professional, deterministic, and highly efficient.
         `,
-        messages: convertToModelMessages(messages),
+        messages: await convertToModelMessages(messages),
         tools: {
             get_recent_cases: tool({
                 description: 'Get the most recent active cases for the firm.',
-                parameters: z.object({
+                inputSchema: z.object({
                     limit: z.number().optional().describe('Number of cases to return, default 5'),
                 }),
                 execute: async ({ limit = 5 }) => {
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
             }),
             get_case_details: tool({
                 description: 'Get comprehensive details for a specific case by its ID or client name.',
-                parameters: z.object({
+                inputSchema: z.object({
                     case_id: z.string().optional(),
                     client_name: z.string().optional(),
                 }),
@@ -61,16 +61,16 @@ export async function POST(req: Request) {
             }),
             search_cases: tool({
                 description: 'Search for cases based on type, jurisdiction, or status.',
-                parameters: z.object({
+                inputSchema: z.object({
                     case_type: z.string().optional(),
                     status: z.string().optional(),
                     jurisdiction: z.string().optional(),
                 }),
-                execute: async (filters) => {
+                execute: async ({ case_type, status, jurisdiction }) => {
                     let query = supabase.from('cases').select('*');
-                    if (filters.case_type) query = query.eq('case_type', filters.case_type);
-                    if (filters.status) query = query.eq('status', filters.status);
-                    if (filters.jurisdiction) query = query.ilike('jurisdiction', `%${filters.jurisdiction}%`);
+                    if (case_type) query = query.eq('case_type', case_type);
+                    if (status) query = query.eq('status', status);
+                    if (jurisdiction) query = query.ilike('jurisdiction', `%${jurisdiction}%`);
 
                     const { data, error } = await query;
                     return error ? `Error: ${error.message}` : JSON.stringify(data);
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
             }),
             get_stalled_cases: tool({
                 description: 'Identify cases with no activity in the last 14 days.',
-                parameters: z.object({}),
+                inputSchema: z.object({}),
                 execute: async () => {
                     const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
                     const { data, error } = await supabase
@@ -91,7 +91,7 @@ export async function POST(req: Request) {
             }),
             get_upcoming_deadlines: tool({
                 description: 'Fetch upcoming deadlines for the firm.',
-                parameters: z.object({
+                inputSchema: z.object({
                     days: z.number().optional().describe('Number of days to look ahead, default 7'),
                 }),
                 execute: async ({ days = 7 }) => {
@@ -110,16 +110,16 @@ export async function POST(req: Request) {
             }),
             draft_internal_memo: tool({
                 description: 'Save a draft memo or note for a case.',
-                parameters: z.object({
+                inputSchema: z.object({
                     case_id: z.string(),
-                    content: z.string(),
+                    memo_content: z.string(),
                     memo_type: z.enum(['summary', 'motion_draft', 'client_update']),
                 }),
-                execute: async ({ case_id, content, memo_type }) => {
+                execute: async ({ case_id, memo_content, memo_type }) => {
                     const { error } = await supabase.from('activities').insert({
                         case_id,
                         activity_type: 'note',
-                        description: `[DRAFT ${memo_type.toUpperCase()}] ${content.substring(0, 100)}...`
+                        description: `[DRAFT ${memo_type.toUpperCase()}] ${memo_content.substring(0, 100)}...`
                     });
                     return error ? `Error: ${error.message}` : 'Memo draft saved successfully to case activities.';
                 },
