@@ -2,21 +2,14 @@
 
 import { useChat } from '@ai-sdk/react';
 import { useState, useRef, useEffect } from 'react';
-import {
-    Send,
-    Sparkles,
-    X,
-    Loader2
-} from 'lucide-react';
+import { Send, X, Loader2 } from 'lucide-react';
 import clsx from 'clsx';
 import { useUser } from '@/components/providers/UserProvider';
 import { usePathname } from 'next/navigation';
 import { ALOSLogo } from '@/components/brand/ALOSLogo';
 
 export function CortexChat() {
-    const { messages, sendMessage, status } = useChat({
-        id: 'cortex-chat',
-    } as any) as any;
+    const { messages, sendMessage, status } = useChat();
 
     const [isOpen, setIsOpen] = useState(false);
     const [input, setInput] = useState('');
@@ -26,56 +19,57 @@ export function CortexChat() {
 
     const isLoading = status === 'submitted' || status === 'streaming';
 
-    // Auto-minimize on page change for better UX
+    // Auto-minimize on page change
     useEffect(() => {
-        if (isOpen) {
-            setIsOpen(false);
-        }
+        setIsOpen(false);
     }, [pathname]);
 
     // Handle external triggers (e.g., from Cases page)
     useEffect(() => {
-        const handleOpenChat = (e: any) => {
+        const handleOpenChat = (e: CustomEvent) => {
             setIsOpen(true);
             if (e.detail?.prompt) {
                 setInput(e.detail.prompt);
             }
         };
-
-        window.addEventListener('alos:open-chat' as any, handleOpenChat);
-        return () => window.removeEventListener('alos:open-chat' as any, handleOpenChat);
+        window.addEventListener('alos:open-chat' as any, handleOpenChat as any);
+        return () => window.removeEventListener('alos:open-chat' as any, handleOpenChat as any);
     }, []);
 
-    // Auto-scroll to bottom of chat
+    // Auto-scroll to bottom
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
-    const handleFormSubmit = async (e: React.FormEvent) => {
+    const handleFormSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!input.trim() || isLoading) return;
-
-        const content = input;
+        const trimmed = input.trim();
+        if (!trimmed || isLoading) return;
         setInput('');
-
-        await sendMessage({ text: content });
+        sendMessage({ text: trimmed });
     };
 
-    if (!user) return null; // Only show for logged in users
+    if (!user) return null;
 
-    // Helper to extract text content from message
-    const getMessageText = (m: any) => {
-        if (m.content) return m.content;
+    // Extract visible text from a message (handles parts[] and plain string content)
+    const getMessageText = (m: (typeof messages)[number]): string => {
+        if (Array.isArray(m.parts)) {
+            return m.parts
+                .filter((p) => p.type === 'text')
+                .map((p) => (p as any).text as string)
+                .join('');
+        }
+        if (typeof m.content === 'string') return m.content;
         return '';
     };
 
     return (
         <>
-            {/* The Trigger Button */}
+            {/* Trigger Button */}
             {!isOpen && (
                 <button
                     onClick={() => setIsOpen(true)}
-                    className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-black/90 px-4 py-3 text-white shadow-2xl backdrop-blur-md transition-all hover:scale-105 hover:bg-black group"
+                    className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-black/90 px-4 py-3 text-white shadow-2xl backdrop-blur-md transition-all hover:scale-105 hover:bg-black"
                 >
                     <div className="flex-shrink-0">
                         <ALOSLogo variant="icon" size="sm" darkBg />
@@ -84,7 +78,7 @@ export function CortexChat() {
                 </button>
             )}
 
-            {/* The Chat Window */}
+            {/* Chat Window */}
             <div
                 className={clsx(
                     "fixed bottom-6 right-6 z-50 flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white/95 shadow-2xl backdrop-blur-xl transition-all duration-300 ease-in-out sm:w-[400px] w-[90vw]",
@@ -100,7 +94,7 @@ export function CortexChat() {
                         <div>
                             <h3 className="text-sm font-semibold text-gray-900">ALOS Assistant</h3>
                             <p className="text-xs text-gray-500 flex items-center gap-1">
-                                <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse"></span>
+                                <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
                                 Online • Your Junior Associate
                             </p>
                         </div>
@@ -113,27 +107,31 @@ export function CortexChat() {
                     </button>
                 </div>
 
-                {/* Messages Area */}
+                {/* Messages */}
                 <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/30">
-                    {/* Welcome message */}
                     {messages.length === 0 && (
-                        <div className="flex w-fit max-w-[85%] flex-col gap-1 rounded-2xl px-4 py-2 text-sm self-start bg-white border border-gray-200 text-gray-800 rounded-bl-none shadow-sm">
+                        <div className="flex w-fit max-w-[85%] rounded-2xl px-4 py-3 text-sm self-start bg-white border border-gray-200 text-gray-800 rounded-bl-none shadow-sm">
                             <p className="whitespace-pre-wrap font-medium">I am ALOS your Junior associate. What do you want me to do?</p>
                         </div>
                     )}
-                    {messages.map((m: any) => (
-                        <div
-                            key={m.id}
-                            className={clsx(
-                                "flex w-fit max-w-[85%] flex-col gap-1 rounded-2xl px-4 py-2 text-sm",
-                                m.role === 'user'
-                                    ? "self-end bg-black text-white rounded-br-none"
-                                    : "self-start bg-white border border-gray-200 text-gray-800 rounded-bl-none shadow-sm"
-                            )}
-                        >
-                            <p className="whitespace-pre-wrap">{getMessageText(m)}</p>
-                        </div>
-                    ))}
+                    {messages.map((m) => {
+                        const text = getMessageText(m);
+                        // Skip tool-call-only messages from assistant
+                        if (m.role === 'assistant' && !text) return null;
+                        return (
+                            <div
+                                key={m.id}
+                                className={clsx(
+                                    "flex w-fit max-w-[85%] rounded-2xl px-4 py-3 text-sm",
+                                    m.role === 'user'
+                                        ? "self-end bg-black text-white rounded-br-none ml-auto"
+                                        : "self-start bg-white border border-gray-200 text-gray-800 rounded-bl-none shadow-sm"
+                                )}
+                            >
+                                <p className="whitespace-pre-wrap">{text}</p>
+                            </div>
+                        );
+                    })}
                     {isLoading && (
                         <div className="self-start flex items-center gap-2 bg-white border border-gray-200 px-4 py-2 rounded-2xl rounded-bl-none shadow-sm">
                             <Loader2 className="h-3 w-3 animate-spin text-gray-400" />
@@ -143,7 +141,7 @@ export function CortexChat() {
                     <div ref={messagesEndRef} />
                 </div>
 
-                {/* Input Area */}
+                {/* Input */}
                 <form onSubmit={handleFormSubmit} className="border-t border-gray-100 bg-white p-3">
                     <div className="relative flex items-center">
                         <input
