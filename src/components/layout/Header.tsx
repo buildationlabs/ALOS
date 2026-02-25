@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Bell, Search } from "lucide-react";
 import { useUser } from "@/components/providers/UserProvider";
 import clsx from "clsx";
@@ -151,12 +152,12 @@ export function Header() {
                     </div>
                 )}
 
-                <div className="flex items-center">
-                    <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-white font-medium text-sm">
+                <Link href="/settings" className="flex items-center hover:bg-gray-50 p-2 rounded-lg transition-colors group">
+                    <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-white font-medium text-sm group-hover:bg-primary-light transition-colors">
                         {user.name.charAt(0)}
                     </div>
                     <div className="ml-3 hidden md:block">
-                        <p className="text-sm font-medium text-gray-700">{user.name}</p>
+                        <p className="text-sm font-medium text-gray-700 group-hover:text-primary transition-colors">{user.name}</p>
                         <span
                             className={clsx(
                                 "inline-block text-xs font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide",
@@ -166,7 +167,7 @@ export function Header() {
                             {roleLabels[user.role]}
                         </span>
                     </div>
-                </div>
+                </Link>
             </div>
         </header>
     );

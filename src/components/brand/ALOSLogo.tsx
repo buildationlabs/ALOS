@@ -57,7 +57,7 @@ export function ALOSLogo({ size = "md", variant = "full", className, darkBg = fa
                     ALOS
                 </span>
                 <span className={clsx("tracking-[2px] uppercase", s.tagline, taglineColor)}>
-                    Governance Automation
+                    Your Junior Associate
                 </span>
             </div>
         );
@@ -71,7 +71,7 @@ export function ALOSLogo({ size = "md", variant = "full", className, darkBg = fa
                     ALOS
                 </span>
                 <span className={clsx("tracking-[2px] uppercase", s.tagline, taglineColor)}>
-                    Governance Automation
+                    Your Junior Associate
                 </span>
             </div>
         </div>

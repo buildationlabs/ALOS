@@ -60,6 +60,21 @@ export function SettingsForm({ user }: SettingsFormProps) {
                         </div>
                     )}
 
+                    <div className="flex items-center space-x-6 mb-6">
+                        <div className="relative">
+                            <div className="h-20 w-20 rounded-full bg-primary flex items-center justify-center text-white text-2xl font-bold border-4 border-white shadow-md">
+                                {fullName.charAt(0) || "U"}
+                            </div>
+                            <button type="button" className="absolute bottom-0 right-0 p-1.5 bg-white rounded-full shadow-sm border border-gray-200 text-gray-500 hover:text-primary transition-colors">
+                                <Save className="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                        <div>
+                            <h4 className="text-sm font-medium text-gray-900">Avatar</h4>
+                            <p className="text-xs text-gray-500">Click the icon to upload a new profile picture.</p>
+                        </div>
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-sm font-medium text-gray-700">Full Name</label>
@@ -80,7 +95,7 @@ export function SettingsForm({ user }: SettingsFormProps) {
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-medium text-gray-700">Role</label>
+                            <label className="block text-sm font-medium text-gray-700">System Role</label>
                             <input
                                 type="text"
                                 value={user.role || 'Attorney inv.'}
@@ -103,7 +118,45 @@ export function SettingsForm({ user }: SettingsFormProps) {
                 </form>
             </div>
 
-            {/* Notifications (Mock) */}
+            {/* Firm Branding */}
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div className="p-6 border-b border-gray-100 flex items-center gap-3">
+                    <div className="p-2 bg-purple-50 rounded-full text-purple-600">
+                        <Shield className="w-5 h-5" />
+                    </div>
+                    <div>
+                        <h3 className="text-lg font-medium text-gray-900">Firm Customization</h3>
+                        <p className="text-sm text-gray-500">Control how ALOS represents your firm.</p>
+                    </div>
+                </div>
+                <div className="p-6 space-y-4 max-w-2xl">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700">Firm Theme</label>
+                            <select className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary sm:text-sm p-2 border">
+                                <option>Professional Slate (Default)</option>
+                                <option>Modern Midnight</option>
+                                <option>Legal Ivory</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700">AI Tone</label>
+                            <select className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary sm:text-sm p-2 border">
+                                <option>Concise & Direct</option>
+                                <option>Proactive & Detailed</option>
+                                <option>Formal Big Law</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div className="pt-2">
+                        <p className="text-xs text-amber-600 bg-amber-50 p-2 rounded border border-amber-100 italic">
+                            Firm-wide settings require Managing Partner approval.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {/* Notifications */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 opacity-75">
                 <div className="p-6 border-b border-gray-100 flex items-center gap-3">
                     <div className="p-2 bg-yellow-50 rounded-full text-yellow-600">
@@ -116,22 +169,6 @@ export function SettingsForm({ user }: SettingsFormProps) {
                 </div>
                 <div className="p-6">
                     <p className="text-sm text-gray-500 italic">Notification preferences are managed by your firm administrator.</p>
-                </div>
-            </div>
-
-            {/* Security (Mock) */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 opacity-75">
-                <div className="p-6 border-b border-gray-100 flex items-center gap-3">
-                    <div className="p-2 bg-blue-50 rounded-full text-blue-600">
-                        <Shield className="w-5 h-5" />
-                    </div>
-                    <div>
-                        <h3 className="text-lg font-medium text-gray-900">Security</h3>
-                        <p className="text-sm text-gray-500">Password and multi-factor authentication.</p>
-                    </div>
-                </div>
-                <div className="p-6">
-                    <button className="text-sm text-primary hover:underline">Change Password (via Email)</button>
                 </div>
             </div>
         </div>

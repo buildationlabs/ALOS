@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import clsx from "clsx";
 
@@ -9,6 +10,7 @@ interface MetricCardProps {
     icon: React.ElementType;
     className?: string;
     urgent?: boolean;
+    href?: string;
 }
 
 export function MetricCard({
@@ -19,11 +21,13 @@ export function MetricCard({
     icon: Icon,
     className,
     urgent = false,
+    href,
 }: MetricCardProps) {
-    return (
+    const content = (
         <div
             className={clsx(
-                "bg-white rounded-lg shadow-sm border p-6 flex items-start justify-between transition-transform hover:-translate-y-1 hover:shadow-md",
+                "bg-white rounded-lg shadow-sm border p-6 flex items-start justify-between transition-all",
+                href ? "hover:-translate-y-1 hover:shadow-md cursor-pointer" : "",
                 urgent ? "border-l-4 border-l-danger bg-red-50/10" : "border-gray-200",
                 className
             )}
@@ -58,4 +62,10 @@ export function MetricCard({
             </div>
         </div>
     );
+
+    if (href) {
+        return <Link href={href} className="block">{content}</Link>;
+    }
+
+    return content;
 }

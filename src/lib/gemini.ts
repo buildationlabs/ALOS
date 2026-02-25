@@ -7,7 +7,7 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
  * Behavior 3: Daily AI Brief
  * Summarizes firm health like a human associate.
  */
-export async function generateBriefing(userName: string, pendingRecommendations: number, highRiskCases: number) {
+export async function generateBriefing(userName: string, documentPending: number, highRiskCases: number, escalationCount: number) {
     const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
     const prompt = `
@@ -15,11 +15,14 @@ export async function generateBriefing(userName: string, pendingRecommendations:
     Associate Perspective: Concise, proactive, and "Big Law" professional.
     
     Data:
-    - Candidate Recommendations for Review: ${pendingRecommendations}
+    - Documents Pending Review: ${documentPending}
     - High-Risk Cases (Flagged by Engine): ${highRiskCases}
+    - Open Escalations: ${escalationCount}
     
-    Instruction: Provide 3-5 bullets summarizing the status. Tone: "Good afternoon, ${userName}. Here is your operational brief."
-    Maximum 3 sentences for the whole summary.
+    Instruction: Provide a brief summary. Tone: "Good afternoon, ${userName}. Systems are operational."
+    Include the exact counts for: "Document Pending", "High risk cases", and "Escalations".
+    Example: "Good afternoon, Adesola Joshua. Systems are operational. You have 3 items for review and 2 matters flagged as high risk cases. Include 1 Escalations."
+    Maximum 2 sentences for the whole summary.
   `;
 
     try {
@@ -28,7 +31,7 @@ export async function generateBriefing(userName: string, pendingRecommendations:
         return response.text();
     } catch (error) {
         console.error("Error generating briefing:", error);
-        return `Good afternoon, ${userName}. Systems are operational. You have ${pendingRecommendations} items for review and ${highRiskCases} matters flagged as high risk.`;
+        return `Good afternoon, ${userName}. Systems are operational. You have ${documentPending} items for review as Document Pending, ${highRiskCases} High risk cases, and ${escalationCount} Escalations.`;
     }
 }
 

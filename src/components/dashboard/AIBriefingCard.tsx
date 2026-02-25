@@ -1,14 +1,17 @@
 import { Star, AlertCircle, CheckCircle, Clock } from "lucide-react";
 
+import Link from "next/link";
+
 interface AIBriefingCardProps {
     userName: string;
-    urgentCount: number;
+    documentPending: number;
     riskCount: number;
+    escalationCount: number;
     briefingText?: string;
 }
 
-export function AIBriefingCard({ userName, urgentCount, riskCount, briefingText }: AIBriefingCardProps) {
-    const defaultBriefing = `Good afternoon, ${userName}. You have <span class="font-bold text-accent">${urgentCount} urgent matters</span>, <span class="font-bold">1 unpaid invoice</span>, and <span class="font-bold text-red-200">${riskCount} cases at high risk</span>.`;
+export function AIBriefingCard({ userName, documentPending, riskCount, escalationCount, briefingText }: AIBriefingCardProps) {
+    const defaultBriefing = `Good afternoon, ${userName}. Systems are operational. You have <span class="font-bold text-accent">${documentPending} Document Pending</span>, <span class="font-bold text-accent">${riskCount} High risk cases</span>, and <span class="font-bold text-accent">${escalationCount} Escalations</span>.`;
 
     return (
         <div className="bg-gradient-to-r from-primary to-primary-light rounded-xl shadow-lg p-6 text-white mb-8 relative overflow-hidden">
@@ -18,28 +21,28 @@ export function AIBriefingCard({ userName, urgentCount, riskCount, briefingText 
             <div className="relative z-10">
                 <div className="flex items-center space-x-2 mb-4">
                     <Star className="h-5 w-5 text-accent animate-pulse" />
-                    <h2 className="text-lg font-semibold tracking-wide">AI Daily Briefing</h2>
+                    <h2 className="text-lg font-semibold tracking-wide">Your Daily Brief</h2>
                 </div>
 
                 <div className="text-2xl font-light mb-6" dangerouslySetInnerHTML={{ __html: briefingText || defaultBriefing }} />
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 hover:bg-white/20 transition-colors cursor-pointer border border-white/10">
+                    <Link href="/cases/filtered?type=urgent" className="bg-white/10 backdrop-blur-sm rounded-lg p-4 hover:bg-white/20 transition-colors cursor-pointer border border-white/10 block group">
                         <div className="flex items-start justify-between">
                             <div className="flex items-center space-x-2">
                                 <AlertCircle className="h-5 w-5 text-red-300" />
                                 <span className="font-medium">Urgent Matters</span>
                             </div>
                             <span className="text-xs bg-red-500/80 px-2 py-0.5 rounded text-white font-mono">
-                                {urgentCount > 0 ? "HIGH" : "LOW"}
+                                HIGH
                             </span>
                         </div>
-                        <p className="text-sm text-gray-200 mt-2">
-                            {urgentCount} cases require immediate attention within 48 hours.
+                        <p className="text-sm text-gray-200 mt-2 group-hover:text-white transition-colors">
+                            Click to view all urgent legal matters requiring immediate attention.
                         </p>
-                    </div>
+                    </Link>
 
-                    <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 hover:bg-white/20 transition-colors cursor-pointer border border-white/10">
+                    <Link href="/cases/filtered?type=pending_tasks" className="bg-white/10 backdrop-blur-sm rounded-lg p-4 hover:bg-white/20 transition-colors cursor-pointer border border-white/10 block group">
                         <div className="flex items-start justify-between">
                             <div className="flex items-center space-x-2">
                                 <Clock className="h-5 w-5 text-yellow-300" />
@@ -49,25 +52,25 @@ export function AIBriefingCard({ userName, urgentCount, riskCount, briefingText 
                                 MED
                             </span>
                         </div>
-                        <p className="text-sm text-gray-200 mt-2">
-                            Review deadlines for upcoming filings.
+                        <p className="text-sm text-gray-200 mt-2 group-hover:text-white transition-colors">
+                            Review case tasks and deadlines for upcoming filings.
                         </p>
-                    </div>
+                    </Link>
 
-                    <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 hover:bg-white/20 transition-colors cursor-pointer border border-white/10">
+                    <Link href="/cases/filtered?type=compliance" className="bg-white/10 backdrop-blur-sm rounded-lg p-4 hover:bg-white/20 transition-colors cursor-pointer border border-white/10 block group">
                         <div className="flex items-start justify-between">
                             <div className="flex items-center space-x-2">
                                 <CheckCircle className="h-5 w-5 text-green-300" />
                                 <span className="font-medium">Compliance Check</span>
                             </div>
                             <span className="text-xs bg-green-500/80 px-2 py-0.5 rounded text-white font-mono">
-                                LOW
+                                HEALTHY
                             </span>
                         </div>
-                        <p className="text-sm text-gray-200 mt-2">
-                            System monitoring active across all cases.
+                        <p className="text-sm text-gray-200 mt-2 group-hover:text-white transition-colors">
+                            View fully compliant and healthy cases monitoring.
                         </p>
-                    </div>
+                    </Link>
                 </div>
             </div>
         </div>

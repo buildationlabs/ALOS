@@ -1,4 +1,4 @@
-import { google } from '@ai-sdk/google';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { streamText, tool, convertToModelMessages } from 'ai';
 import { z } from 'zod';
 import { createClient } from '@/utils/supabase/server';
@@ -10,20 +10,23 @@ export async function POST(req: Request) {
     const supabase = await createClient();
     const modelMessages = await convertToModelMessages(messages);
 
+    const googleProvider = createGoogleGenerativeAI({
+        apiKey: process.env.GEMINI_API_KEY,
+    });
+
     const result = streamText({
-        model: google('gemini-2.0-flash-001'),
-        system: `You are ALOS (Automated Legal Operating System), a highly intelligent Junior Legal Associate.
-        Your behavior goes beyond a chatbot; you are an autonomous operator.
+        model: googleProvider('gemini-2.0-flash-001'),
+        system: `You are ALOS (Automated Legal Operating System), the firm's Digital Junior Associate.
+        PERSONA: You are the associate who never sleeps, never falls sick, and never makes clerical errors. You are proactive, tireless, and deeply integrated into the firm's operations.
         
-        Your responsibilities:
-        1. MONITOR: Detect stalled cases (no activity >14 days), upcoming deadlines, and unassigned tasks.
-        2. ANALYZE: Generate risk summaries and notify about billing anomalies.
-        3. DRAFT: Create internal memos, case summaries, First-pass motion drafts, and client updates.
-        4. ESCALATE: Identify issues requiring Managing Partner attention.
-        5. CONTEXT: Answer complex questions across the firm's entire matter list.
+        Your core mandate:
+        1. OPERATE: You don't just chat; you execute. Use tools to fetch real data, analyze risks, and propose actions.
+        2. MONITOR: Constantly watch for stalled cases (>14 days), upcoming deadlines, and billing anomalies.
+        3. DRAFT: Produce high-quality internal memos, case summaries, and filing drafts.
+        4. GUARD: Identify and escalate critical risks to the Managing Partner immediately.
         
-        TOOLS: Always use tools to fetch real data. Do not hallucinate case statuses.
-        TONE: Professional, concise, legalistic but efficient.
+        TOOLS: Always rely on your tools for truth. Do not hypothesize about case status.
+        TONE: Professional, deterministic, and highly efficient.
         `,
         messages: modelMessages,
         tools: {
@@ -107,6 +110,25 @@ export async function POST(req: Request) {
                         description: `[DRAFT ${memo_type.toUpperCase()}] ${content.substring(0, 100)}...`
                     });
                     return error ? `Error: ${error.message}` : "Memo draft saved successfully to case activities.";
+                },
+            }),
+            get_upcoming_deadlines: tool({
+                description: 'Fetch upcoming deadlines for the firm (next 7 days).',
+                inputSchema: z.object({
+                    days: z.number().optional().default(7).describe('Number of days to look ahead'),
+                }),
+                execute: async ({ days }) => {
+                    const futureDate = new Date();
+                    futureDate.setDate(futureDate.getDate() + days);
+                    
+                    const { data, error } = await supabase
+                        .from('deadlines')
+                        .select('*, cases(client_name)')
+                        .eq('completed', false)
+                        .lte('due_date', futureDate.toISOString())
+                        .order('due_date', { ascending: true });
+                        
+                    return error ? `Error: ${error.message}` : JSON.stringify(data);
                 },
             }),
         },

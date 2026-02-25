@@ -10,40 +10,63 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useUser } from '@/components/providers/UserProvider';
+import { usePathname } from 'next/navigation';
+import { ALOSLogo } from '@/components/brand/ALOSLogo';
 
 export function CortexChat() {
     const { messages, sendMessage, status } = useChat({
         id: 'cortex-chat',
-    });
+    } as any) as any;
 
     const [isOpen, setIsOpen] = useState(false);
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const user = useUser();
+    const pathname = usePathname();
 
     const isLoading = status === 'submitted' || status === 'streaming';
+
+    // Auto-minimize on page change for better UX
+    useEffect(() => {
+        if (isOpen) {
+            setIsOpen(false);
+        }
+    }, [pathname]);
+
+    // Handle external triggers (e.g., from Cases page)
+    useEffect(() => {
+        const handleOpenChat = (e: any) => {
+            setIsOpen(true);
+            if (e.detail?.prompt) {
+                setInput(e.detail.prompt);
+            }
+        };
+
+        window.addEventListener('alos:open-chat' as any, handleOpenChat);
+        return () => window.removeEventListener('alos:open-chat' as any, handleOpenChat);
+    }, []);
 
     // Auto-scroll to bottom of chat
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
-    const handleFormSubmit = (e: React.FormEvent) => {
+    const handleFormSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!input.trim() || isLoading) return;
-        sendMessage({ text: input });
+
+        const content = input;
         setInput('');
+
+        await sendMessage({ text: content });
     };
 
     if (!user) return null; // Only show for logged in users
 
-    // Helper to extract text content from message parts
-    const getMessageText = (m: (typeof messages)[number]) => {
-        if (!m.parts) return '';
-        return m.parts
-            .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
-            .map(p => p.text)
-            .join('');
+    // Helper to extract text content from message
+    const getMessageText = (m: any) => {
+        if (m.content) return m.content;
+        return '';
     };
 
     return (
@@ -52,10 +75,12 @@ export function CortexChat() {
             {!isOpen && (
                 <button
                     onClick={() => setIsOpen(true)}
-                    className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-black/90 px-4 py-3 text-white shadow-2xl backdrop-blur-md transition-all hover:scale-105 hover:bg-black"
+                    className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-black/90 px-4 py-3 text-white shadow-2xl backdrop-blur-md transition-all hover:scale-105 hover:bg-black group"
                 >
-                    <Sparkles className="h-5 w-5 text-accent" />
-                    <span className="font-medium text-sm">Ask Cortex</span>
+                    <div className="flex-shrink-0">
+                        <ALOSLogo variant="icon" size="sm" darkBg />
+                    </div>
+                    <span className="font-medium text-sm">Ask ALOS</span>
                 </button>
             )}
 
@@ -71,14 +96,12 @@ export function CortexChat() {
                 {/* Header */}
                 <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/50 px-4 py-3">
                     <div className="flex items-center gap-2">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-black text-accent">
-                            <Sparkles className="h-4 w-4" />
-                        </div>
+                        <ALOSLogo variant="icon" size="sm" className="scale-75 origin-left" />
                         <div>
-                            <h3 className="text-sm font-semibold text-gray-900">ALOS Cortex</h3>
+                            <h3 className="text-sm font-semibold text-gray-900">ALOS Assistant</h3>
                             <p className="text-xs text-gray-500 flex items-center gap-1">
                                 <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse"></span>
-                                Online • Connected to Firm DB
+                                Online • Your Junior Associate
                             </p>
                         </div>
                     </div>
@@ -95,10 +118,10 @@ export function CortexChat() {
                     {/* Welcome message */}
                     {messages.length === 0 && (
                         <div className="flex w-fit max-w-[85%] flex-col gap-1 rounded-2xl px-4 py-2 text-sm self-start bg-white border border-gray-200 text-gray-800 rounded-bl-none shadow-sm">
-                            <p className="whitespace-pre-wrap">How can I assist you with your cases today?</p>
+                            <p className="whitespace-pre-wrap font-medium">I am ALOS your Junior associate. What do you want me to do?</p>
                         </div>
                     )}
-                    {messages.map((m) => (
+                    {messages.map((m: any) => (
                         <div
                             key={m.id}
                             className={clsx(

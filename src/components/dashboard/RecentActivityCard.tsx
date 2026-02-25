@@ -1,4 +1,5 @@
 import { formatDistanceToNow } from "date-fns";
+import Link from "next/link";
 import {
     Phone,
     MessageSquare,
@@ -31,8 +32,11 @@ const ActivityIconMap = {
 export function RecentActivityCard({ activities }: { activities: Activity[] }) {
     return (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-            <div className="p-6 border-b border-gray-100">
+            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
                 <h3 className="text-lg font-medium text-gray-900">Recent Firm Activity</h3>
+                <Link href="/activity" className="text-sm font-medium text-primary hover:text-primary-light">
+                    View all
+                </Link>
             </div>
             <div className="flow-root">
                 <ul role="list" className="divide-y divide-gray-100 p-6 pt-0">

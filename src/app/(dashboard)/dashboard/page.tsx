@@ -41,7 +41,7 @@ export default async function DashboardPage() {
         .order("risk_score", { ascending: false });
 
     const activeCases = cases || [];
-    const displayedCases = activeCases.slice(0, 10);
+    const displayedCases = activeCases.slice(0, 15);
 
     // Metrics
     const totalCases = activeCases.length;
@@ -100,6 +100,12 @@ export default async function DashboardPage() {
         pendingInvoices = invCount || 0;
     }
 
+    const { count: pendingNotifCount } = await supabase
+        .from("notifications")
+        .select("*", { count: "exact", head: true })
+        .eq("confirmed_by_human", false);
+    const notificationsToApprove = pendingNotifCount || 0;
+
     if (userRole === "admin" || userRole === "managing_partner") {
         const { count } = await supabase
             .from("users")
@@ -137,7 +143,20 @@ export default async function DashboardPage() {
             type: 'stall',
             severity: stalledCases.length > 3 ? 'high' : 'medium',
             title: `${stalledCases.length} Stalled Cases`,
-            description: `Movement detected below threshold for ${stalledCases[0].client_name}.`
+            description: `Movement detected below threshold for ${stalledCases[0].client_name}.`,
+            href: `/automation`
+        });
+    }
+
+    // New: Automation Pending Approval Alert
+    if (notificationsToApprove > 0) {
+        alerts.push({
+            id: 'alert-automation',
+            type: 'anomaly',
+            severity: 'medium',
+            title: 'Automation Pending Approval',
+            description: `${notificationsToApprove} communications require partner verification.`,
+            href: '/automation'
         });
     }
 
@@ -146,7 +165,7 @@ export default async function DashboardPage() {
     let briefingText = "";
     if (userRole !== "admin" && !isNewFirm) {
         try {
-            briefingText = await generateBriefing(userName, pendingRecommendations, highRiskCases);
+            briefingText = await generateBriefing(userName, pendingDocuments, highRiskCases, escalationCount);
         } catch (e) {
             console.error("Briefing failed:", e);
         }
@@ -161,6 +180,15 @@ export default async function DashboardPage() {
 
     return (
         <div className="space-y-6">
+            {/* Top Bar Quick Actions for Premium UX */}
+            {!isNewFirm && (userRole === "managing_partner" || userRole === "associate") && (
+                <div className="flex justify-end">
+                    <Link href="/cases/new" className="inline-flex items-center px-6 py-3 bg-primary text-white rounded-lg font-medium hover:bg-primary-light shadow-sm hover:shadow-md transition-all">
+                        <Plus className="h-5 w-5 mr-2" /> New Case
+                    </Link>
+                </div>
+            )}
+
             {/* Onboarding / "Fresh" State for New Firms */}
             {isNewFirm && (
                 <div className="bg-primary/5 border border-primary/10 rounded-xl p-8 text-center space-y-4">
@@ -187,8 +215,9 @@ export default async function DashboardPage() {
             {!isNewFirm && userRole !== "admin" && (
                 <AIBriefingCard
                     userName={userName}
-                    urgentCount={pendingRecommendations}
+                    documentPending={pendingDocuments}
                     riskCount={highRiskCases}
+                    escalationCount={escalationCount}
                     briefingText={briefingText as string || "Analyzing firm data..."}
                 />
             )}
@@ -199,6 +228,7 @@ export default async function DashboardPage() {
                     title={userRole === "admin" ? "System Users" : (userRole === "managing_partner" ? "Total Firm Cases" : "My Active Cases")}
                     value={userRole === "admin" ? systemUserCount : totalCases}
                     icon={userRole === "admin" ? Users : Briefcase}
+                    href={userRole === "admin" ? "/settings" : "/cases"}
                 />
 
                 <MetricCard
@@ -206,6 +236,7 @@ export default async function DashboardPage() {
                     value={userRole === "admin" ? pendingInvoices : (userRole === "managing_partner" ? highRiskCases : pendingRecommendations)}
                     icon={userRole === "admin" ? FileText : AlertTriangle}
                     urgent={(userRole === "admin" ? pendingInvoices : highRiskCases) > 0}
+                    href={userRole === "admin" ? "/billing" : (userRole === "managing_partner" ? "/cases/filtered?type=high_risk" : "/cases/filtered?type=pending_tasks")}
                 />
 
                 <MetricCard
@@ -213,6 +244,7 @@ export default async function DashboardPage() {
                     value={userRole === "admin" ? `$${(monthlyRevenue / 1000).toFixed(1)}k` : escalationCount}
                     icon={userRole === "admin" ? Clock : ShieldAlert}
                     urgent={escalationCount > 0}
+                    href={userRole === "admin" ? "/billing" : "/escalations"}
                 />
 
                 <MetricCard
@@ -220,6 +252,7 @@ export default async function DashboardPage() {
                     value={userRole === "admin" ? pendingInvoices : pendingDocuments}
                     icon={FileText}
                     urgent={(userRole === "admin" ? pendingInvoices : pendingDocuments) > 0}
+                    href={userRole === "admin" ? "/billing" : "/cases/filtered?type=documents_pending"}
                 />
             </div>
 
@@ -249,27 +282,7 @@ export default async function DashboardPage() {
                             <RecentActivityCard activities={recentActivities} />
                         )}
 
-                        {/* Quick Actions */}
-                        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                            <h3 className="text-lg font-medium text-gray-900 mb-4">Quick Actions</h3>
-                            <div className="space-y-3">
-                                {['managing_partner', 'associate'].includes(userRole) && (
-                                    <Link href="/cases/new" className="w-full flex items-center justify-center px-4 py-2 bg-primary text-white rounded-md text-sm font-medium hover:bg-primary-light transition-colors">
-                                        + New Case
-                                    </Link>
-                                )}
-                                {userRole === 'paralegal' && (
-                                    <button className="w-full flex items-center justify-center px-4 py-2 bg-primary text-white rounded-md text-sm font-medium hover:bg-primary-light">
-                                        Upload Document
-                                    </button>
-                                )}
-                                {userRole === 'admin' && (
-                                    <Link href="/billing/new" className="w-full flex items-center justify-center px-4 py-2 bg-primary text-white rounded-md text-sm font-medium hover:bg-primary-light">
-                                        + New Invoice
-                                    </Link>
-                                )}
-                            </div>
-                        </div>
+                        {/* Quick Actions Removed from bottom side for cleaner UI as requested */}
                     </div>
                 </div>
             )}

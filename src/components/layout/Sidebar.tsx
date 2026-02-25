@@ -16,6 +16,7 @@ import {
     Receipt,
     ClipboardList,
     Activity,
+    ChevronDown,
 } from "lucide-react";
 import { useState } from "react";
 import { useUser } from "@/components/providers/UserProvider";
@@ -129,6 +130,24 @@ export function Sidebar() {
     const router = useRouter();
     const user = useUser();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [isCasesOpen, setIsCasesOpen] = useState(false);
+    const [isAutomationOpen, setIsAutomationOpen] = useState(false);
+
+    const subFilters = [
+        { name: "Urgent Matters", href: "/cases/filtered?type=urgent" },
+        { name: "High Risk", href: "/cases/filtered?type=high_risk" },
+        { name: "Low Risk", href: "/cases/filtered?type=compliance" },
+        { name: "Fully Compiled", href: "/cases/filtered?type=fully_compiled" },
+        { name: "Document Missing", href: "/cases/filtered?type=documents_pending" },
+        { name: "Pending/Upcoming", href: "/cases/filtered?type=pending_tasks" },
+    ];
+
+    const automationWorkflows = [
+        { name: "Inaction Escalation", href: "/automation/inaction-escalation" },
+        { name: "Deadline Alerts", href: "/automation/deadline-alerts" },
+        { name: "Risk Monitoring", href: "/automation/risk-monitoring" },
+        { name: "Billing Suite", href: "/automation/billing-suite" },
+    ];
 
     const filteredNav = navigation.filter((item) =>
         item.roles.includes(user.role)
@@ -165,32 +184,127 @@ export function Sidebar() {
                     </div>
 
                     {/* User Identity */}
-                    <div className="px-5 py-4 border-b border-primary-light">
-                        <div className="flex items-center space-x-3">
-                            <div className="h-9 w-9 rounded-full bg-accent/20 flex items-center justify-center text-accent font-bold text-sm">
-                                {user.name.charAt(0)}
-                            </div>
-                            <div className="min-w-0">
-                                <p className="text-sm font-medium text-white truncate">
-                                    {user.name}
-                                </p>
-                                <p className="text-[10px] text-gray-400 truncate uppercase tracking-wider">
-                                    {roleLabels[user.role]}
-                                </p>
-                                <p className="text-[9px] text-gray-500 truncate uppercase tracking-wider">
-                                    {roleSublabels[user.role]}
-                                </p>
-                            </div>
+                    <Link
+                        href="/settings"
+                        className="px-5 py-4 border-b border-primary-light flex items-center space-x-3 hover:bg-primary-light transition-colors group"
+                    >
+                        <div className="h-9 w-9 rounded-full bg-accent/20 flex items-center justify-center text-accent font-bold text-sm group-hover:bg-accent group-hover:text-primary transition-all">
+                            {user.name.charAt(0)}
                         </div>
-                    </div>
+                        <div className="min-w-0">
+                            <p className="text-sm font-medium text-white truncate group-hover:text-accent transition-colors">
+                                {user.name}
+                            </p>
+                            <p className="text-[10px] text-accent truncate border-b border-accent/20 pb-0.5 mb-1 inline-block">
+                                {roleLabels[user.role]}
+                            </p>
+                            <p className="text-[9px] text-gray-400 truncate uppercase tracking-tighter block">
+                                Junior Associate: ALOS Active
+                            </p>
+                        </div>
+                    </Link>
 
                     {/* Navigation Links */}
-                    <nav className="flex-1 px-4 py-5 space-y-1 overflow-y-auto">
+                    <nav className="flex-1 px-4 py-5 space-y-1 overflow-y-auto scrollbar-thin scrollbar-thumb-primary-light scrollbar-track-transparent">
                         <p className="px-3 mb-2 text-[10px] font-semibold tracking-widest text-gray-500 uppercase">
                             Navigation
                         </p>
                         {filteredNav.map((item) => {
                             const isActive = pathname.startsWith(item.href);
+                            const isCasesMenu = item.name === "Cases";
+                            const isAutomationMenu = item.name === "Automation";
+
+                            if (isCasesMenu) {
+                                return (
+                                    <div key={item.name} className="space-y-1">
+                                        <button
+                                            onClick={() => setIsCasesOpen(!isCasesOpen)}
+                                            className={clsx(
+                                                "flex items-center justify-between w-full px-3 py-2.5 text-sm font-medium rounded-md transition-colors",
+                                                isActive
+                                                    ? "bg-primary-light text-white"
+                                                    : "text-gray-300 hover:bg-primary-light hover:text-white"
+                                            )}
+                                        >
+                                            <div className="flex items-center">
+                                                <item.icon
+                                                    className={clsx(
+                                                        "mr-3 flex-shrink-0 h-5 w-5",
+                                                        isActive ? "text-accent" : "text-gray-400"
+                                                    )}
+                                                />
+                                                {item.name}
+                                            </div>
+                                            <ChevronDown className={clsx("h-4 w-4 transition-transform", isCasesOpen && "rotate-180")} />
+                                        </button>
+
+                                        {isCasesOpen && (
+                                            <div className="pl-10 space-y-1">
+                                                {subFilters.map((sub) => (
+                                                    <Link
+                                                        key={sub.name}
+                                                        href={sub.href}
+                                                        className="block py-2 text-xs text-gray-400 hover:text-accent transition-colors"
+                                                        onClick={() => setIsMobileMenuOpen(false)}
+                                                    >
+                                                        {sub.name}
+                                                    </Link>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            }
+
+                            if (isAutomationMenu) {
+                                return (
+                                    <div key={item.name} className="space-y-1">
+                                        <button
+                                            onClick={() => setIsAutomationOpen(!isAutomationOpen)}
+                                            className={clsx(
+                                                "flex items-center justify-between w-full px-3 py-2.5 text-sm font-medium rounded-md transition-colors",
+                                                isActive
+                                                    ? "bg-primary-light text-white"
+                                                    : "text-gray-300 hover:bg-primary-light hover:text-white"
+                                            )}
+                                        >
+                                            <div className="flex items-center">
+                                                <item.icon
+                                                    className={clsx(
+                                                        "mr-3 flex-shrink-0 h-5 w-5",
+                                                        isActive ? "text-accent" : "text-gray-400"
+                                                    )}
+                                                />
+                                                {item.name}
+                                            </div>
+                                            <ChevronDown className={clsx("h-4 w-4 transition-transform", isAutomationOpen && "rotate-180")} />
+                                        </button>
+
+                                        {isAutomationOpen && (
+                                            <div className="pl-10 space-y-1">
+                                                {automationWorkflows.map((workflow) => (
+                                                    <Link
+                                                        key={workflow.name}
+                                                        href={workflow.href}
+                                                        className="block py-2 text-xs text-gray-400 hover:text-accent transition-colors font-medium"
+                                                        onClick={() => setIsMobileMenuOpen(false)}
+                                                    >
+                                                        {workflow.name}
+                                                    </Link>
+                                                ))}
+                                                <Link
+                                                    href="/automation"
+                                                    className="block py-2 text-xs text-accent font-semibold hover:underline"
+                                                    onClick={() => setIsMobileMenuOpen(false)}
+                                                >
+                                                    Command Center
+                                                </Link>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            }
+
                             return (
                                 <Link
                                     key={item.name}
