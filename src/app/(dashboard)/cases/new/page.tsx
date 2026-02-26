@@ -3,50 +3,90 @@
 import { createClient } from "@/utils/supabase/client";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
-import { ArrowLeft, Save, Loader2, Users } from "lucide-react";
+import {
+    ArrowLeft,
+    Save,
+    Loader2,
+    Users,
+    CheckCircle2,
+    ShieldCheck,
+    FileText,
+    Scale,
+    AlertCircle,
+    ChevronRight,
+    ChevronLeft
+} from "lucide-react";
 import Link from "next/link";
 import clsx from "clsx";
 import { useUser } from "@/components/providers/UserProvider";
 
+const STEPS = [
+    { id: 'identity', title: 'Client & Matter', icon: FileText },
+    { id: 'compliance', title: 'Conflict & KYC', icon: ShieldCheck },
+    { id: 'strategy', title: 'Facts & Strategy', icon: Scale },
+    { id: 'economics', title: 'Team & Economics', icon: Users },
+];
+
 export default function NewCasePage() {
     const router = useRouter();
     const user = useUser();
+    const [currentStep, setCurrentStep] = useState(0);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [associates, setAssociates] = useState<{ id: string, name: string }[]>([]);
     const [paralegals, setParalegals] = useState<{ id: string, name: string }[]>([]);
 
+    // Form State
+    const [formData, setFormData] = useState({
+        client_name: '',
+        case_type: 'civil',
+        jurisdiction: '',
+        conflict_check: false,
+        kyc_verified: false,
+        facts_summary: '',
+        risk_level: 'medium',
+        assigned_associate_id: user.id,
+        assigned_paralegal_id: '',
+        billing_mode: 'hourly'
+    });
+
     const canAssign = user.role === 'managing_partner' || user.role === 'admin';
 
     useEffect(() => {
-        if (canAssign) {
-            const fetchStaff = async () => {
-                const supabase = createClient();
-                const { data } = await supabase
-                    .from('users')
-                    .select('id, name, role')
-                    .in('role', ['associate', 'paralegal', 'managing_partner']);
+        const fetchStaff = async () => {
+            const supabase = createClient();
+            const { data } = await supabase
+                .from('users')
+                .select('id, name, role')
+                .in('role', ['associate', 'paralegal', 'managing_partner']);
 
-                if (data) {
-                    setAssociates(data.filter(u => u.role === 'associate' || u.role === 'managing_partner'));
-                    setParalegals(data.filter(u => u.role === 'paralegal'));
-                }
-            };
-            fetchStaff();
-        }
-    }, [canAssign]);
+            if (data) {
+                setAssociates(data.filter(u => u.role === 'associate' || u.role === 'managing_partner'));
+                setParalegals(data.filter(u => u.role === 'paralegal'));
+            }
+        };
+        fetchStaff();
+    }, []);
 
-    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+        const { name, value, type } = e.target as any;
+        setFormData(prev => ({
+            ...prev,
+            [name]: type === 'checkbox' ? (e.target as any).checked : value
+        }));
+    };
+
+    const handleNext = () => {
+        if (currentStep < STEPS.length - 1) setCurrentStep(currentStep + 1);
+    };
+
+    const handleBack = () => {
+        if (currentStep > 0) setCurrentStep(currentStep - 1);
+    };
+
+    const handleSubmit = async () => {
         setLoading(true);
         setError(null);
-
-        const formData = new FormData(e.currentTarget);
-        const client_name = formData.get("client_name") as string;
-        const case_type = formData.get("case_type") as string;
-        const jurisdiction = formData.get("jurisdiction") as string;
-        const assigned_associate_id = formData.get("assigned_associate_id") as string || user.id;
-        const assigned_paralegal_id = formData.get("assigned_paralegal_id") as string || null;
 
         const supabase = createClient();
 
@@ -54,22 +94,20 @@ export default function NewCasePage() {
         const { data: caseData, error: insertError } = await supabase
             .from("cases")
             .insert({
-                client_name,
-                case_type: case_type as any,
-                jurisdiction,
-                primary_lawyer_id: assigned_associate_id,
-                assigned_associate_id: assigned_associate_id,
-                assigned_paralegal_id: assigned_paralegal_id,
-                firm_name: user?.firm_name, // Tag with firm for multi-tenancy
+                client_name: formData.client_name,
+                case_type: formData.case_type as any,
+                jurisdiction: formData.jurisdiction,
+                primary_lawyer_id: formData.assigned_associate_id,
+                assigned_associate_id: formData.assigned_associate_id,
+                assigned_paralegal_id: formData.assigned_paralegal_id || null,
+                firm_name: user?.firm_name,
                 status: "active",
-                risk_score: 50,
-                next_hearing_date: null
+                risk_score: formData.risk_level === 'high' ? 80 : formData.risk_level === 'medium' ? 50 : 20,
             })
             .select()
             .single();
 
         if (insertError) {
-            console.error("Error creating case:", insertError);
             setError(insertError.message);
             setLoading(false);
             return;
@@ -80,7 +118,7 @@ export default function NewCasePage() {
             case_id: caseData.id,
             user_id: user.id,
             activity_type: "other",
-            description: `Case opened by ${user.name}. Assigned to ${associates.find(a => a.id === assigned_associate_id)?.name || 'self'}.`
+            description: `Case onboarded via Law Firm Wizard. KYC Status: ${formData.kyc_verified ? 'Verified' : 'Pending'}. Facts: ${formData.facts_summary.substring(0, 50)}...`
         });
 
         router.push(`/cases/${caseData.id}`);
@@ -88,161 +126,281 @@ export default function NewCasePage() {
     };
 
     return (
-        <div className="max-w-3xl mx-auto space-y-6">
+        <div className="max-w-4xl mx-auto pb-20">
             {/* Header */}
-            <div className="flex items-center space-x-4 mb-6">
-                <Link href="/dashboard" className="text-gray-500 hover:text-gray-700">
-                    <ArrowLeft className="h-5 w-5" />
-                </Link>
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Open New Case</h1>
-                    <p className="text-sm text-gray-500">Enter the initial case details and assign staff.</p>
+            <div className="flex items-center justify-between mb-8">
+                <div className="flex items-center space-x-4">
+                    <Link href="/cases" className="p-2 hover:bg-white/10 rounded-full transition-colors">
+                        <ArrowLeft className="h-5 w-5 text-gray-400" />
+                    </Link>
+                    <div>
+                        <h1 className="text-2xl font-bold text-white tracking-tight">Case Onboarding</h1>
+                        <p className="text-xs text-gray-500 font-medium">Step {currentStep + 1} of {STEPS.length}: {STEPS[currentStep].title}</p>
+                    </div>
                 </div>
             </div>
 
-            {/* Form */}
-            <div className="bg-white shadow sm:rounded-lg border border-gray-200">
-                <form onSubmit={handleSubmit} className="p-6 space-y-6">
-
-                    {error && (
-                        <div className="bg-red-50 border-l-4 border-red-400 p-4">
-                            <div className="flex">
-                                <div className="ml-3">
-                                    <p className="text-sm text-red-700">{error}</p>
+            {/* Stepper UI */}
+            <div className="flex items-center justify-between mb-10 px-4">
+                {STEPS.map((step, idx) => {
+                    const Icon = step.icon;
+                    const isActive = idx === currentStep;
+                    const isCompleted = idx < currentStep;
+                    return (
+                        <div key={idx} className="flex items-center flex-1 last:flex-none">
+                            <div className="flex flex-col items-center group">
+                                <div className={clsx(
+                                    "w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300 border-2",
+                                    isActive ? "bg-accent border-accent text-primary scale-110 shadow-[0_0_15px_rgba(var(--color-accent),0.5)]" :
+                                        isCompleted ? "bg-green-500/20 border-green-500 text-green-500" :
+                                            "bg-white/5 border-white/10 text-gray-500"
+                                )}>
+                                    {isCompleted ? <CheckCircle2 className="w-5 h-5" /> : <Icon className="w-5 h-5" />}
                                 </div>
+                                <span className={clsx(
+                                    "mt-2 text-[10px] font-bold uppercase tracking-wider",
+                                    isActive ? "text-accent" : "text-gray-500"
+                                )}>{step.title}</span>
                             </div>
+                            {idx < STEPS.length - 1 && (
+                                <div className={clsx(
+                                    "h-0.5 mx-4 flex-1 transition-colors duration-500",
+                                    idx < currentStep ? "bg-green-500" : "bg-white/10"
+                                )} />
+                            )}
                         </div>
-                    )}
+                    );
+                })}
+            </div>
 
-                    <div className="grid grid-cols-1 gap-y-6 gap-x-4 sm:grid-cols-6">
-                        {/* Client Name */}
-                        <div className="sm:col-span-4">
-                            <label htmlFor="client_name" className="block text-sm font-medium text-gray-700">
-                                Client Name / Case Title
-                            </label>
-                            <div className="mt-1">
+            {/* Wizard Content */}
+            <div className="bg-primary-light/20 border border-white/10 rounded-3xl p-8 backdrop-blur-xl shadow-2xl">
+                {error && (
+                    <div className="mb-6 bg-red-500/10 border border-red-500/20 text-red-500 p-4 rounded-xl flex items-center space-x-3">
+                        <AlertCircle className="w-5 h-5" />
+                        <span className="text-sm font-medium">{error}</span>
+                    </div>
+                )}
+
+                {/* Step 1: Identity */}
+                {currentStep === 0 && (
+                    <div className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Client Name / Corporate Entity</label>
                                 <input
                                     type="text"
                                     name="client_name"
-                                    id="client_name"
-                                    required
-                                    className="shadow-sm focus:ring-primary focus:border-primary block w-full sm:text-sm border-gray-300 rounded-md p-2 border"
-                                    placeholder="e.g. State v. Smith or Acme Corp Merger"
+                                    value={formData.client_name}
+                                    onChange={handleInputChange}
+                                    className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:ring-1 focus:ring-accent outline-none transition-all"
+                                    placeholder="e.g. Acme Legal Matters Ltd"
                                 />
                             </div>
-                        </div>
-
-                        {/* Jurisdiction */}
-                        <div className="sm:col-span-2">
-                            <label htmlFor="jurisdiction" className="block text-sm font-medium text-gray-700">
-                                Jurisdiction
-                            </label>
-                            <div className="mt-1">
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Jurisdiction</label>
                                 <input
                                     type="text"
                                     name="jurisdiction"
-                                    id="jurisdiction"
-                                    required
-                                    className="shadow-sm focus:ring-primary focus:border-primary block w-full sm:text-sm border-gray-300 rounded-md p-2 border"
-                                    placeholder="e.g. NY State Court"
+                                    value={formData.jurisdiction}
+                                    onChange={handleInputChange}
+                                    className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:ring-1 focus:ring-accent outline-none transition-all"
+                                    placeholder="e.g. High Court, Abuja"
                                 />
                             </div>
                         </div>
+                        <div className="space-y-2">
+                            <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Matter Category</label>
+                            <select
+                                name="case_type"
+                                value={formData.case_type}
+                                onChange={handleInputChange}
+                                className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:ring-1 focus:ring-accent outline-none transition-all appearance-none"
+                            >
+                                <option value="criminal">Criminal Defense</option>
+                                <option value="civil">Civil Litigation</option>
+                                <option value="corporate">Corporate / M&A</option>
+                                <option value="immigration">Immigration</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                )}
 
-                        {/* Case Type */}
-                        <div className="sm:col-span-3">
-                            <label htmlFor="case_type" className="block text-sm font-medium text-gray-700">
-                                Case Type
+                {/* Step 2: Compliance */}
+                {currentStep === 1 && (
+                    <div className="space-y-8">
+                        <div className="p-6 bg-accent/5 border border-accent/20 rounded-2xl">
+                            <h3 className="text-accent font-bold mb-2 flex items-center">
+                                <ShieldCheck className="w-4 h-4 mr-2" />
+                                Mandatory Compliance Checks
+                            </h3>
+                            <p className="text-xs text-gray-400">Please confirm following checks have been completed according to firm policy.</p>
+                        </div>
+
+                        <div className="space-y-4">
+                            <label className="flex items-center p-4 bg-white/5 border border-white/10 rounded-xl cursor-pointer hover:bg-white/10 transition-colors">
+                                <input
+                                    type="checkbox"
+                                    name="conflict_check"
+                                    checked={formData.conflict_check}
+                                    onChange={handleInputChange}
+                                    className="w-5 h-5 rounded border-white/20 bg-transparent text-accent focus:ring-accent"
+                                />
+                                <div className="ml-4">
+                                    <p className="text-sm font-bold text-white">Conflict of Interest Scan</p>
+                                    <p className="text-[10px] text-gray-500 uppercase tracking-tight">Verified against existing internal database</p>
+                                </div>
                             </label>
-                            <div className="mt-1">
+
+                            <label className="flex items-center p-4 bg-white/5 border border-white/10 rounded-xl cursor-pointer hover:bg-white/10 transition-colors">
+                                <input
+                                    type="checkbox"
+                                    name="kyc_verified"
+                                    checked={formData.kyc_verified}
+                                    onChange={handleInputChange}
+                                    className="w-5 h-5 rounded border-white/20 bg-transparent text-accent focus:ring-accent"
+                                />
+                                <div className="ml-4">
+                                    <p className="text-sm font-bold text-white">KYC & Identity Verification</p>
+                                    <p className="text-[10px] text-gray-500 uppercase tracking-tight">Valid ID, Proof of Address, or Corporate registration verified</p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                )}
+
+                {/* Step 3: Strategy */}
+                {currentStep === 2 && (
+                    <div className="space-y-6">
+                        <div className="space-y-2">
+                            <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Case Facts & Background</label>
+                            <textarea
+                                name="facts_summary"
+                                value={formData.facts_summary}
+                                onChange={handleInputChange}
+                                rows={5}
+                                className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:ring-1 focus:ring-accent outline-none transition-all resize-none"
+                                placeholder="Summary of the matter, key dates, and primary factual disputes..."
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Preliminary Risk Assessment</label>
+                            <div className="grid grid-cols-3 gap-4">
+                                {['low', 'medium', 'high'].map((level) => (
+                                    <button
+                                        key={level}
+                                        type="button"
+                                        onClick={() => setFormData(prev => ({ ...prev, risk_level: level }))}
+                                        className={clsx(
+                                            "py-3 rounded-xl border text-[10px] font-bold uppercase tracking-widest transition-all",
+                                            formData.risk_level === level ?
+                                                "bg-accent border-accent text-primary" :
+                                                "bg-white/5 border-white/10 text-gray-500 hover:text-white"
+                                        )}
+                                    >
+                                        {level}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Step 4: Economics */}
+                {currentStep === 3 && (
+                    <div className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Lead Counsel / Associate</label>
                                 <select
-                                    id="case_type"
-                                    name="case_type"
-                                    className="shadow-sm focus:ring-primary focus:border-primary block w-full sm:text-sm border-gray-300 rounded-md p-2 border"
+                                    name="assigned_associate_id"
+                                    value={formData.assigned_associate_id}
+                                    onChange={handleInputChange}
+                                    className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:ring-1 focus:ring-accent outline-none transition-all"
                                 >
-                                    <option value="criminal">Criminal Defense</option>
-                                    <option value="civil">Civil Litigation</option>
-                                    <option value="corporate">Corporate</option>
-                                    <option value="immigration">Immigration</option>
-                                    <option value="other">Other</option>
+                                    {associates.map(a => (
+                                        <option key={a.id} value={a.id}>{a.name} ({a.id === user.id ? 'You' : 'Associate'})</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Paralegal Support</label>
+                                <select
+                                    name="assigned_paralegal_id"
+                                    value={formData.assigned_paralegal_id}
+                                    onChange={handleInputChange}
+                                    className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:ring-1 focus:ring-accent outline-none transition-all"
+                                >
+                                    <option value="">No paralegal assigned</option>
+                                    {paralegals.map(p => (
+                                        <option key={p.id} value={p.id}>{p.name}</option>
+                                    ))}
                                 </select>
                             </div>
                         </div>
-                    </div>
-
-                    {/* Assignment Section (Visible to MPs and Admins) */}
-                    {canAssign && (
-                        <div className="pt-6 border-t border-gray-200">
-                            <div className="flex items-center space-x-2 mb-4">
-                                <Users className="h-4 w-4 text-gray-400" />
-                                <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wider">Staff Assignment</h3>
-                            </div>
-                            <div className="grid grid-cols-1 gap-y-6 gap-x-4 sm:grid-cols-2">
-                                <div>
-                                    <label htmlFor="assigned_associate_id" className="block text-sm font-medium text-gray-700">
-                                        Lead Associate
-                                    </label>
-                                    <select
-                                        id="assigned_associate_id"
-                                        name="assigned_associate_id"
-                                        defaultValue={user.id}
-                                        className="mt-1 shadow-sm focus:ring-primary focus:border-primary block w-full sm:text-sm border-gray-300 rounded-md p-2 border"
+                        <div className="space-y-2">
+                            <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Billing Arrangement</label>
+                            <div className="grid grid-cols-2 gap-4">
+                                {['hourly', 'contingency', 'retainer', 'pro-bono'].map((mode) => (
+                                    <button
+                                        key={mode}
+                                        type="button"
+                                        onClick={() => setFormData(prev => ({ ...prev, billing_mode: mode }))}
+                                        className={clsx(
+                                            "py-3 rounded-xl border text-[10px] font-bold uppercase tracking-widest transition-all",
+                                            formData.billing_mode === mode ?
+                                                "bg-accent border-accent text-primary" :
+                                                "bg-white/5 border-white/10 text-gray-500 hover:text-white"
+                                        )}
                                     >
-                                        {associates.map(a => (
-                                            <option key={a.id} value={a.id}>{a.name} ({a.id === user.id ? 'You' : 'Associate'})</option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label htmlFor="assigned_paralegal_id" className="block text-sm font-medium text-gray-700">
-                                        Assigned Paralegal
-                                    </label>
-                                    <select
-                                        id="assigned_paralegal_id"
-                                        name="assigned_paralegal_id"
-                                        className="mt-1 shadow-sm focus:ring-primary focus:border-primary block w-full sm:text-sm border-gray-300 rounded-md p-2 border"
-                                    >
-                                        <option value="">No paralegal assigned</option>
-                                        {paralegals.map(p => (
-                                            <option key={p.id} value={p.id}>{p.name}</option>
-                                        ))}
-                                    </select>
-                                </div>
+                                        {mode.replace('-', ' ')}
+                                    </button>
+                                ))}
                             </div>
                         </div>
+                    </div>
+                )}
+
+                {/* Navigation Buttons */}
+                <div className="mt-10 flex items-center justify-between pt-6 border-t border-white/10">
+                    <button
+                        onClick={handleBack}
+                        disabled={currentStep === 0}
+                        className={clsx(
+                            "flex items-center space-x-2 text-sm font-bold text-gray-500 hover:text-white transition-all",
+                            currentStep === 0 && "opacity-0 pointer-events-none"
+                        )}
+                    >
+                        <ChevronLeft className="w-4 h-4" />
+                        <span>Previous</span>
+                    </button>
+
+                    {currentStep < STEPS.length - 1 ? (
+                        <button
+                            onClick={handleNext}
+                            className="bg-accent text-primary px-8 py-3 rounded-xl font-bold flex items-center space-x-2 hover:opacity-90 transition-all shadow-[0_0_20px_rgba(var(--color-accent),0.3)]"
+                        >
+                            <span>Next Step</span>
+                            <ChevronRight className="w-4 h-4" />
+                        </button>
+                    ) : (
+                        <button
+                            onClick={handleSubmit}
+                            disabled={loading}
+                            className="bg-accent text-primary px-8 py-3 rounded-xl font-bold flex items-center space-x-2 hover:opacity-90 transition-all shadow-[0_0_20px_rgba(var(--color-accent),0.3)] disabled:opacity-50"
+                        >
+                            {loading ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                                <>
+                                    <Save className="w-4 h-4" />
+                                    <span>Onboard Matter</span>
+                                </>
+                            )}
+                        </button>
                     )}
-
-                    <div className="pt-5 border-t border-gray-200">
-                        <div className="flex justify-end">
-                            <Link
-                                href="/dashboard"
-                                className="bg-white py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
-                            >
-                                Cancel
-                            </Link>
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className={clsx(
-                                    "ml-3 inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary",
-                                    loading && "opacity-75 cursor-not-allowed"
-                                )}
-                            >
-                                {loading ? (
-                                    <>
-                                        <Loader2 className="animate-spin -ml-1 mr-2 h-4 w-4" />
-                                        Creating...
-                                    </>
-                                ) : (
-                                    <>
-                                        <Save className="-ml-1 mr-2 h-4 w-4" />
-                                        Create Case
-                                    </>
-                                )}
-                            </button>
-                        </div>
-                    </div>
-                </form>
+                </div>
             </div>
         </div>
     );

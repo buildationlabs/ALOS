@@ -1,4 +1,4 @@
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { createOpenAI } from '@ai-sdk/openai';
 import { streamText, tool, convertToModelMessages } from 'ai';
 import { z } from 'zod';
 import { createClient } from '@/utils/supabase/server';
@@ -9,12 +9,13 @@ export async function POST(req: Request) {
     const { messages } = await req.json();
     const supabase = await createClient();
 
-    const googleProvider = createGoogleGenerativeAI({
-        apiKey: process.env.GEMINI_API_KEY!,
+    const openrouter = createOpenAI({
+        baseURL: 'https://openrouter.ai/api/v1',
+        apiKey: process.env.OPENROUTER_API_KEY!,
     });
 
     const result = streamText({
-        model: googleProvider('gemini-2.0-flash-001'),
+        model: openrouter(process.env.OPENROUTER_MODEL || 'google/gemini-3-pro-preview'),
         system: `You are ALOS (Automated Legal Operating System), the firm's Digital Junior Associate.
         PERSONA: You are the associate who never sleeps, never falls sick, and never makes clerical errors. You are proactive, tireless, and deeply integrated into the firm's operations.
 

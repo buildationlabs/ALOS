@@ -63,7 +63,19 @@ Deno.serve(async (req) => {
     if (finalScore !== matter.risk_score) {
         await supabase.from("cases").update({ risk_score: finalScore }).eq("id", matter.id);
         
-        // --- 5. High Risk Alert (Behavior 3) ---
+        // --- 5. Log to matter_risks (Behavior 1 Foundation) ---
+        if (reasons.length > 0) {
+            const severity = finalScore >= 80 ? 'critical' : finalScore >= 50 ? 'high' : finalScore >= 30 ? 'medium' : 'low';
+            await supabase.from("matter_risks").insert({
+                matter_id: matter.id,
+                risk_type: reasons[0].includes('document') ? 'DOCUMENT_MISSING' : reasons[0].includes('Deadline') ? 'AT_RISK' : 'GENERAL',
+                severity,
+                description: reasons.join(' '),
+                status: 'open'
+            });
+        }
+
+        // --- 6. High Risk Alert (Behavior 3) ---
         if (finalScore >= 80) {
             await supabase.from("notifications").insert({
                 case_id: matter.id,

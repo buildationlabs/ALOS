@@ -146,7 +146,13 @@ export function Sidebar() {
         { name: "Inaction Escalation", href: "/automation/inaction-escalation" },
         { name: "Deadline Alerts", href: "/automation/deadline-alerts" },
         { name: "Risk Monitoring", href: "/automation/risk-monitoring" },
+        { name: "Briefing Analytics", href: "/automation/briefing-analytics" },
         { name: "Billing Suite", href: "/automation/billing-suite" },
+    ];
+
+    const settingItems = [
+        { name: "Firm Profile", href: "/settings" },
+        { name: "Briefing Distribution", href: "/settings/recipients" },
     ];
 
     const filteredNav = navigation.filter((item) =>
@@ -177,7 +183,7 @@ export function Sidebar() {
                     isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
                 )}
             >
-                <div className="flex flex-col h-full">
+                <div className="flex flex-col h-full relative">
                     {/* Logo Area */}
                     <div className="h-20 flex items-center px-5 border-b border-primary-light">
                         <ALOSLogo size="sm" variant="full" darkBg />
@@ -305,6 +311,49 @@ export function Sidebar() {
                                 );
                             }
 
+                            if (item.name === "Settings") {
+                                const isSettingsOpen = pathname.startsWith("/settings");
+                                return (
+                                    <div key={item.name} className="space-y-1">
+                                        <button
+                                            onClick={() => router.push(item.href)}
+                                            className={clsx(
+                                                "flex items-center justify-between w-full px-3 py-2.5 text-sm font-medium rounded-md transition-colors",
+                                                isActive
+                                                    ? "bg-primary-light text-white"
+                                                    : "text-gray-300 hover:bg-primary-light hover:text-white"
+                                            )}
+                                        >
+                                            <div className="flex items-center">
+                                                <item.icon
+                                                    className={clsx(
+                                                        "mr-3 flex-shrink-0 h-5 w-5",
+                                                        isActive ? "text-accent" : "text-gray-400"
+                                                    )}
+                                                />
+                                                {item.name}
+                                            </div>
+                                            <ChevronDown className={clsx("h-4 w-4 transition-transform", isSettingsOpen && "rotate-180")} />
+                                        </button>
+
+                                        {isSettingsOpen && (
+                                            <div className="pl-10 space-y-1">
+                                                {settingItems.map((s) => (
+                                                    <Link
+                                                        key={s.name}
+                                                        href={s.href}
+                                                        className="block py-2 text-xs text-gray-400 hover:text-accent transition-colors font-medium"
+                                                        onClick={() => setIsMobileMenuOpen(false)}
+                                                    >
+                                                        {s.name}
+                                                    </Link>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            }
+
                             return (
                                 <Link
                                     key={item.name}
@@ -333,7 +382,7 @@ export function Sidebar() {
                     </nav>
 
                     {/* Sign Out */}
-                    <div className="border-t border-primary-light p-4">
+                    <div className="border-t border-primary-light p-4 pr-10">
                         <button
                             onClick={handleSignOut}
                             className="flex items-center w-full px-3 py-2 text-sm font-medium text-gray-300 rounded-md hover:bg-primary-light hover:text-white cursor-pointer transition-colors group"
@@ -341,6 +390,23 @@ export function Sidebar() {
                             <LogOut className="mr-3 h-5 w-5 text-gray-400 group-hover:text-white" />
                             Sign Out
                         </button>
+                    </div>
+
+                    {/* Scrollable Function Ruler (Desktop Only) */}
+                    <div className="hidden lg:flex absolute right-0 inset-y-0 w-8 flex-col items-center justify-center py-20 border-l border-primary-light/50 bg-primary/80 backdrop-blur-sm z-10">
+                        <div className="flex flex-col items-center space-y-2 overflow-y-auto w-full h-full scrollbar-none py-4">
+                            {['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'].map((letter) => (
+                                <button
+                                    key={letter}
+                                    className="text-[9px] font-medium text-gray-500 hover:text-accent hover:scale-125 transition-all w-full text-center py-1 cursor-ns-resize"
+                                    onClick={() => {
+                                        // Scroll to sections starting with this letter (placeholder logic)
+                                    }}
+                                >
+                                    {letter}
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 </div>
             </div>

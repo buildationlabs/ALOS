@@ -1,5 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
-import { SettingsForm } from '@/components/settings/SettingsForm';
+import { SettingsView } from '@/components/settings/SettingsView';
 import { redirect } from 'next/navigation';
 
 export const metadata = {
@@ -20,20 +20,13 @@ export default async function SettingsPage() {
     const userData = {
         id: user.id,
         email: user.email,
-        full_name: user.user_metadata?.full_name || '',
-        role: user.app_metadata?.role || 'User', // 'role' often in app_metadata
+        full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
+        role: user.app_metadata?.role || 'User',
     };
 
     return (
-        <div className="h-full flex flex-col space-y-6">
-            <div className="flex justify-between items-end">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Account Settings</h1>
-                    <p className="text-sm text-gray-500">Manage your identity and preferences.</p>
-                </div>
-            </div>
-
-            <SettingsForm user={userData} />
+        <div className="h-full">
+            <SettingsView user={userData} />
         </div>
     );
 }
