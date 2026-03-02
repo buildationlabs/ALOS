@@ -74,6 +74,12 @@ const navigation: NavItem[] = [
         roles: ["managing_partner", "associate", "paralegal"],
     },
     {
+        name: "Discovery",
+        href: "/discovery",
+        icon: ClipboardList,
+        roles: ["managing_partner", "associate", "paralegal"],
+    },
+    {
         name: "Risk Monitor",
         href: "/risk",
         icon: AlertTriangle,
@@ -101,6 +107,12 @@ const navigation: NavItem[] = [
         name: "Automation",
         href: "/automation",
         icon: Activity,
+        roles: ["managing_partner", "admin"],
+    },
+    {
+        name: "Staff Management",
+        href: "/settings/team",
+        icon: ShieldAlert,
         roles: ["managing_partner", "admin"],
     },
     {
@@ -400,7 +412,10 @@ export function Sidebar() {
                                     key={letter}
                                     className="text-[9px] font-medium text-gray-500 hover:text-accent hover:scale-125 transition-all w-full text-center py-1 cursor-ns-resize"
                                     onClick={() => {
-                                        // Scroll to sections starting with this letter (placeholder logic)
+                                        const target = document.getElementById(letter) || document.querySelector(`[data-section="${letter}"]`);
+                                        if (target) {
+                                            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                        }
                                     }}
                                 >
                                     {letter}

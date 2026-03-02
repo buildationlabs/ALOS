@@ -1,0 +1,28 @@
+# QA Testing & Bug Fix Plan
+
+Based on static code analysis (as the browser automation tool cannot spawn a local instance on this Windows setup), I have identified several functional bugs and missing logic in the newly upgraded components.
+
+## Proposed Changes
+
+### [src/app/(dashboard)/automation/[action]/page.tsx](file:///c:/Users/user/Desktop/Code%20Room/Websites/ALOS/src/app/%28dashboard%29/automation/%5Baction%5D/page.tsx)
+#### [MODIFY] page.tsx
+- **Issue**: The Sidebar links to `/automation/briefing-analytics`, but `workflowMetadata` does not contain this key. This forces a "Workflow Not Found" component to render, acting as a functional 404.
+- **Fix**: Add the `briefing-analytics` workflow configuration to `workflowMetadata` with an appropriate title, icon, description, and steps.
+
+### [src/components/layout/Sidebar.tsx](file:///c:/Users/user/Desktop/Code%20Room/Websites/ALOS/src/components/layout/Sidebar.tsx)
+#### [MODIFY] Sidebar.tsx
+- **Issue**: The A-Z navigation scroll ruler has a placeholder onClick handler: `// Scroll to sections starting with this letter (placeholder logic)`.
+- **Fix**: Implement `smooth` scrolling logic that looks for HTML elements with an [id](file:///c:/Users/user/Desktop/Code%20Room/Websites/ALOS/src/components/layout/Sidebar.tsx#128-424) or `data-section` matching the letter and scrolls them into view.
+
+### [src/components/settings/SettingsView.tsx](file:///c:/Users/user/Desktop/Code%20Room/Websites/ALOS/src/components/settings/SettingsView.tsx)
+#### [MODIFY] SettingsView.tsx
+- **Issue**: The inputs on the Settings tabs (Legal Name, Jurisdiction, Associate Model, etc.) are static and uncontrolled.
+- **Fix**: Introduce React state bindings (`useState`) for the form fields so the user can interact with them properly. While the save function is currently mocked, the form itself will become fully interactive and capture the data.
+
+## Verification Plan
+
+### Manual Verification
+As the AI browser is restricted in this environment, I will ask you to open your local browser to `http://localhost:3000` and manually verify:
+1. **Automation**: Navigate to Automation -> Briefing Analytics. It should display the workflow dashboard instead of "Not Found".
+2. **Settings State**: Navigate to Settings and begin typing in the fields. The UI should successfully capture and hold your input.
+3. **Sidebar Ruler**: On any long list page (like cases or a specifically built directory), clicking a letter in the right-side ruler should smoothly scroll to that section.

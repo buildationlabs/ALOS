@@ -29,6 +29,12 @@ const workflowMetadata: Record<string, { title: string; icon: any; description: 
         description: "Streamlined generation of invoices based on activity logs. Automatic follow-ups for outstanding retainers and trust account balances.",
         steps: ["Collate activity logs", "Verify hour allocations", "Generate draft invoices", "Trust account replenishment alerts"],
     },
+    "briefing-analytics": {
+        title: "Briefing Analytics",
+        icon: Activity,
+        description: "Comprehensive analytics on partner briefing opens, read times, and action items derived from automated communications.",
+        steps: ["Track email delivery rates", "Analyze recipient engagement", "Aggregate key risks highlighted", "Generate partner-level summary reports"],
+    },
 };
 
 export default function AutomationActionPage() {

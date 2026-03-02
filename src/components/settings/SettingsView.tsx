@@ -13,8 +13,10 @@ import {
     Zap,
     Save,
     Loader2,
-    Check
+    Check,
+    MessageSquare as MessageIcon
 } from "lucide-react";
+import { RecipientManagement } from "@/components/dashboard/RecipientManagement";
 import clsx from "clsx";
 
 interface SettingsViewProps {
@@ -29,6 +31,7 @@ interface SettingsViewProps {
 const TABS = [
     { id: 'general', title: 'General', icon: SettingsIcon },
     { id: 'ai', title: 'AI & Cortex', icon: Bot },
+    { id: 'communications', title: 'Communications', icon: MessageIcon },
     { id: 'team', title: 'Team & Auth', icon: Users },
     { id: 'billing', title: 'Economics', icon: CreditCard },
     { id: 'advanced', title: 'Advanced', icon: Terminal },
@@ -39,9 +42,25 @@ export function SettingsView({ user }: SettingsViewProps) {
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
 
+    const [formData, setFormData] = useState({
+        legalName: 'ALOS Chambers LLP',
+        baseJurisdiction: 'New York, USA',
+        defaultLanguage: 'English (US)',
+        aiModel: 'Google Gemini 3 Pro (via OpenRouter)',
+        cortexBehaviorEnabled: true,
+        trustThreshold: '2500',
+        billingInterval: 'Bi-Weekly'
+    });
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
     const handleSave = () => {
         setSaving(true);
         setTimeout(() => {
+            // Future: integrate API call here to save formData
             setSaving(false);
             setSaved(true);
             setTimeout(() => setSaved(false), 2000);
@@ -110,20 +129,37 @@ export function SettingsView({ user }: SettingsViewProps) {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div className="space-y-2">
                                         <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Legal Name</label>
-                                        <input type="text" className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white outline-none focus:ring-1 focus:ring-accent" placeholder="e.g. ALOS Chambers LLP" />
+                                        <input
+                                            name="legalName"
+                                            value={formData.legalName}
+                                            onChange={handleInputChange}
+                                            type="text"
+                                            className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white outline-none focus:ring-1 focus:ring-accent"
+                                            placeholder="e.g. ALOS Chambers LLP" />
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Base Jurisdiction</label>
-                                        <input type="text" className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white outline-none focus:ring-1 focus:ring-accent" placeholder="e.g. New York, USA" />
+                                        <input
+                                            name="baseJurisdiction"
+                                            value={formData.baseJurisdiction}
+                                            onChange={handleInputChange}
+                                            type="text"
+                                            className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white outline-none focus:ring-1 focus:ring-accent"
+                                            placeholder="e.g. New York, USA" />
                                     </div>
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Default Language for Filings</label>
-                                    <select className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white outline-none focus:ring-1 focus:ring-accent">
-                                        <option>English (US)</option>
-                                        <option>English (UK)</option>
-                                        <option>Hausa</option>
-                                        <option>Yoruba</option>
+                                    <select
+                                        name="defaultLanguage"
+                                        value={formData.defaultLanguage}
+                                        onChange={handleInputChange}
+                                        className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white outline-none focus:ring-1 focus:ring-accent"
+                                    >
+                                        <option value="English (US)">English (US)</option>
+                                        <option value="English (UK)">English (UK)</option>
+                                        <option value="Hausa">Hausa</option>
+                                        <option value="Yoruba">Yoruba</option>
                                     </select>
                                 </div>
                             </div>
@@ -141,25 +177,42 @@ export function SettingsView({ user }: SettingsViewProps) {
                                 <div className="space-y-4">
                                     <div className="space-y-2">
                                         <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Active Associate Model</label>
-                                        <select className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white outline-none focus:ring-1 focus:ring-accent">
-                                            <option>Google Gemini 3 Pro (via OpenRouter)</option>
-                                            <option>HuggingFace Model Placeholder</option>
-                                            <option>DeepSeek R1 (External)</option>
+                                        <select
+                                            name="aiModel"
+                                            value={formData.aiModel}
+                                            onChange={handleInputChange}
+                                            className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white outline-none focus:ring-1 focus:ring-accent"
+                                        >
+                                            <option value="Google Gemini 3 Pro (via OpenRouter)">Google Gemini 3 Pro (via OpenRouter)</option>
+                                            <option value="HuggingFace Model Placeholder">HuggingFace Model Placeholder</option>
+                                            <option value="DeepSeek R1 (External)">DeepSeek R1 (External)</option>
                                         </select>
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Cortex Behavior</label>
-                                        <div className="flex items-center p-4 bg-white/5 border border-white/10 rounded-xl">
+                                        <div
+                                            className="flex items-center p-4 bg-white/5 border border-white/10 rounded-xl cursor-pointer"
+                                            onClick={() => setFormData(prev => ({ ...prev, cortexBehaviorEnabled: !prev.cortexBehaviorEnabled }))}
+                                        >
                                             <div className="flex-1">
                                                 <p className="text-sm font-medium text-white">Proactive Drafting</p>
                                                 <p className="text-[10px] text-gray-500 uppercase tracking-tight">Allow AI to auto-draft motions for stalled cases</p>
                                             </div>
-                                            <div className="w-10 h-6 bg-accent rounded-full relative cursor-pointer">
-                                                <div className="absolute right-1 top-1 w-4 h-4 bg-primary rounded-full" />
+                                            <div className="w-10 h-6 bg-accent rounded-full relative">
+                                                <div className={clsx(
+                                                    "absolute top-1 w-4 h-4 bg-primary rounded-full transition-all duration-300",
+                                                    formData.cortexBehaviorEnabled ? "right-1" : "left-1 border border-accent bg-transparent"
+                                                )} />
                                             </div>
                                         </div>
                                     </div>
                                 </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'communications' && (
+                            <div className="space-y-6">
+                                <RecipientManagement />
                             </div>
                         )}
 

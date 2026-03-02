@@ -7,6 +7,7 @@ import { MetricCard } from "@/components/dashboard/MetricCard";
 import { BillingOverview } from "@/components/dashboard/BillingOverview";
 import { RecentActivityCard } from "@/components/dashboard/RecentActivityCard";
 import { CortexIntelligenceCard, type IntelligenceAlert } from "@/components/dashboard/CortexIntelligenceCard";
+import { AskAlosBar } from "@/components/dashboard/AskAlosBar";
 import Link from "next/link";
 import { subDays, format } from "date-fns";
 import {
@@ -21,6 +22,7 @@ import {
     Building2
 } from "lucide-react";
 import { redirect } from "next/navigation";
+import { SignInBriefingTrigger } from "@/components/dashboard/SignInBriefingTrigger";
 
 export default async function DashboardPage() {
     const supabase = await createClient();
@@ -33,6 +35,7 @@ export default async function DashboardPage() {
     const userName = profile.name;
     const userRole = profile.role;
     const firmName = profile.firm_name;
+    const firmId = profile.firm_id;
 
     // Fetch cases - Isolated by firm via RLS
     const { data: cases } = await supabase
@@ -56,6 +59,7 @@ export default async function DashboardPage() {
     let pendingRecommendations = 0;
     let systemUserCount = 0;
     let pendingInvoices = 0;
+    let pendingDiscovery = 0;
     let pendingDocuments = 0;
     let monthlyRevenue = 0;
     let recentActivities: any[] = [];
@@ -100,6 +104,12 @@ export default async function DashboardPage() {
         pendingInvoices = invCount || 0;
     }
 
+    const { count: discCount } = await supabase
+        .from("discovery_tracker")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "pending");
+    pendingDiscovery = discCount || 0;
+
     const { count: pendingNotifCount } = await supabase
         .from("notifications")
         .select("*", { count: "exact", head: true })
@@ -108,7 +118,7 @@ export default async function DashboardPage() {
 
     if (userRole === "admin" || userRole === "managing_partner") {
         const { count } = await supabase
-            .from("users")
+            .from("profiles")
             .select("*", { count: "exact", head: true });
         systemUserCount = count || 0;
 
@@ -116,7 +126,7 @@ export default async function DashboardPage() {
             .from("activities")
             .select(`
                 *,
-                user:users(name),
+                user:profiles(name),
                 case:cases(client_name)
             `)
             .order("created_at", { ascending: false })
@@ -180,6 +190,9 @@ export default async function DashboardPage() {
 
     return (
         <div className="space-y-6">
+            <SignInBriefingTrigger firmId={profile.firm_id || ""} />
+            <AskAlosBar />
+
             {/* Top Bar Quick Actions for Premium UX */}
             {!isNewFirm && (userRole === "managing_partner" || userRole === "associate") && (
                 <div className="flex justify-end">
@@ -203,8 +216,8 @@ export default async function DashboardPage() {
                         <Link href="/cases/new" className="inline-flex items-center px-6 py-3 bg-primary text-white rounded-lg font-medium hover:bg-primary-light transition-colors">
                             <Plus className="h-4 w-4 mr-2" /> Open First Case
                         </Link>
-                        {userRole === 'admin' && (
-                            <Link href="/settings" className="inline-flex items-center px-6 py-3 border border-gray-300 rounded-lg font-medium hover:bg-gray-50 transition-colors">
+                        {(userRole === 'admin' || userRole === 'managing_partner') && (
+                            <Link href="/settings/team" className="inline-flex items-center px-6 py-3 border border-gray-300 rounded-lg font-medium hover:bg-gray-50 transition-colors">
                                 <Users className="h-4 w-4 mr-2" /> Invite Staff
                             </Link>
                         )}
@@ -248,11 +261,11 @@ export default async function DashboardPage() {
                 />
 
                 <MetricCard
-                    title={userRole === "admin" ? "Invoices Pending" : "Documents Pending"}
-                    value={userRole === "admin" ? pendingInvoices : pendingDocuments}
-                    icon={FileText}
-                    urgent={(userRole === "admin" ? pendingInvoices : pendingDocuments) > 0}
-                    href={userRole === "admin" ? "/billing" : "/cases/filtered?type=documents_pending"}
+                    title={userRole === "admin" ? "Invoices Pending" : "Pending Discovery"}
+                    value={userRole === "admin" ? pendingInvoices : pendingDiscovery}
+                    icon={userRole === "admin" ? FileText : ClipboardList}
+                    urgent={(userRole === "admin" ? pendingInvoices : pendingDiscovery) > 0}
+                    href={userRole === "admin" ? "/billing" : "/discovery"}
                 />
             </div>
 
@@ -281,8 +294,6 @@ export default async function DashboardPage() {
                         {(userRole === "managing_partner" || userRole === "admin") && recentActivities.length > 0 && (
                             <RecentActivityCard activities={recentActivities} />
                         )}
-
-                        {/* Quick Actions Removed from bottom side for cleaner UI as requested */}
                     </div>
                 </div>
             )}

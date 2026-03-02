@@ -41,6 +41,8 @@ export default function NewCasePage() {
         client_name: '',
         case_type: 'civil',
         jurisdiction: '',
+        opposing_counsel: '',
+        adverse_party: '',
         conflict_check: false,
         kyc_verified: false,
         facts_summary: '',
@@ -50,23 +52,34 @@ export default function NewCasePage() {
         billing_mode: 'hourly'
     });
 
-    const canAssign = user.role === 'managing_partner' || user.role === 'admin';
+    const [conflicts, setConflicts] = useState<{ id: string, client_name: string }[]>([]);
+    const [checkingConflicts, setCheckingConflicts] = useState(false);
 
-    useEffect(() => {
-        const fetchStaff = async () => {
-            const supabase = createClient();
-            const { data } = await supabase
-                .from('users')
-                .select('id, name, role')
-                .in('role', ['associate', 'paralegal', 'managing_partner']);
+    const checkConflicts = async (adverseParty: string) => {
+        if (!adverseParty || adverseParty.length < 3) return;
 
-            if (data) {
-                setAssociates(data.filter(u => u.role === 'associate' || u.role === 'managing_partner'));
-                setParalegals(data.filter(u => u.role === 'paralegal'));
-            }
-        };
-        fetchStaff();
-    }, []);
+        setCheckingConflicts(true);
+        const supabase = createClient();
+
+        const { data } = await supabase
+            .from('cases')
+            .select('id, client_name, adverse_party')
+            .ilike('client_name', `%${adverseParty}%`)
+            .eq('firm_id', user.firm_id);
+
+        const { data: data2 } = await supabase
+            .from('cases')
+            .select('id, client_name, adverse_party')
+            .ilike('adverse_party', `%${adverseParty}%`)
+            .eq('firm_id', user.firm_id);
+
+        const allResults = [...(data || []), ...(data2 || [])];
+        // Remove duplicates/current case
+        const uniqueResults = allResults.filter((v, i, a) => a.findIndex(t => t.id === v.id) === i);
+
+        setConflicts(uniqueResults);
+        setCheckingConflicts(false);
+    };
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
         const { name, value, type } = e.target as any;
@@ -74,6 +87,10 @@ export default function NewCasePage() {
             ...prev,
             [name]: type === 'checkbox' ? (e.target as any).checked : value
         }));
+
+        if (name === 'adverse_party' && value.length > 2) {
+            checkConflicts(value);
+        }
     };
 
     const handleNext = () => {
@@ -100,7 +117,9 @@ export default function NewCasePage() {
                 primary_lawyer_id: formData.assigned_associate_id,
                 assigned_associate_id: formData.assigned_associate_id,
                 assigned_paralegal_id: formData.assigned_paralegal_id || null,
-                firm_name: user?.firm_name,
+                firm_id: user.firm_id,
+                opposing_counsel: formData.opposing_counsel,
+                adverse_party: formData.adverse_party,
                 status: "active",
                 risk_score: formData.risk_level === 'high' ? 80 : formData.risk_level === 'medium' ? 50 : 20,
             })
@@ -235,7 +254,52 @@ export default function NewCasePage() {
                                 <ShieldCheck className="w-4 h-4 mr-2" />
                                 Mandatory Compliance Checks
                             </h3>
-                            <p className="text-xs text-gray-400">Please confirm following checks have been completed according to firm policy.</p>
+                            <p className="text-xs text-gray-400">Scan for conflicts and verify identities before proceeding.</p>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Adverse Party / Opposing Party</label>
+                                <div className="relative">
+                                    <input
+                                        type="text"
+                                        name="adverse_party"
+                                        value={formData.adverse_party}
+                                        onChange={handleInputChange}
+                                        className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:ring-1 focus:ring-accent outline-none transition-all"
+                                        placeholder="e.g. Globex Corp"
+                                    />
+                                    {checkingConflicts && (
+                                        <div className="absolute right-4 top-4">
+                                            <Loader2 className="w-4 h-4 animate-spin text-accent" />
+                                        </div>
+                                    )}
+                                </div>
+                                {conflicts.length > 0 && (
+                                    <div className="mt-2 p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
+                                        <p className="text-[10px] font-bold text-red-500 uppercase flex items-center mb-1">
+                                            <AlertCircle className="w-3 h-3 mr-1" />
+                                            Potential Conflict Found
+                                        </p>
+                                        <ul className="text-xs text-gray-400 space-y-1">
+                                            {conflicts.map(c => (
+                                                <li key={c.id}>Matched with: <span className="text-white">{c.client_name}</span></li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Opposing Counsel</label>
+                                <input
+                                    type="text"
+                                    name="opposing_counsel"
+                                    value={formData.opposing_counsel}
+                                    onChange={handleInputChange}
+                                    className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:ring-1 focus:ring-accent outline-none transition-all"
+                                    placeholder="e.g. Harvey Specter, LLC"
+                                />
+                            </div>
                         </div>
 
                         <div className="space-y-4">
@@ -248,8 +312,8 @@ export default function NewCasePage() {
                                     className="w-5 h-5 rounded border-white/20 bg-transparent text-accent focus:ring-accent"
                                 />
                                 <div className="ml-4">
-                                    <p className="text-sm font-bold text-white">Conflict of Interest Scan</p>
-                                    <p className="text-[10px] text-gray-500 uppercase tracking-tight">Verified against existing internal database</p>
+                                    <p className="text-sm font-bold text-white">Conflict of Interest Scan Confirmed</p>
+                                    <p className="text-[10px] text-gray-500 uppercase tracking-tight">Verified by {user.name} on {new Date().toLocaleDateString()}</p>
                                 </div>
                             </label>
 

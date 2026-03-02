@@ -2,95 +2,115 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 
 Deno.serve(async (req) => {
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  const now = new Date();
 
-  // 1. Fetch cases with potential inactivity
-  // We check last_activity_at or created_at
-  const { data: cases, error: casesError } = await supabase
+  // 1. Fetch cases needing escalation check
+  const { data: cases } = await supabase
     .from("cases")
-    .select("id, client_name, risk_score, last_activity_at, created_at, assigned_to_id, primary_lawyer_id")
+    .select(`
+        id, 
+        client_name, 
+        firm_id,
+        primary_lawyer_id,
+        assigned_associate_id,
+        last_activity_at,
+        created_at,
+        risk_score,
+        profiles!assigned_associate_id (email, name),
+        firms!firm_id (name)
+    `)
     .eq("status", "active");
 
-  if (casesError) {
-    return new Response(JSON.stringify({ error: casesError.message }), { status: 500 });
-  }
-
-  const results = [];
-  const now = new Date();
+  if (!cases) return new Response("No active cases", { status: 200 });
 
   for (const matter of cases) {
     const lastActivity = new Date(matter.last_activity_at || matter.created_at);
-    const daysInactive = Math.floor((now.getTime() - lastActivity.getTime()) / (1000 * 60 * 60 * 24));
+    const hoursInactive = Math.floor((now.getTime() - lastActivity.getTime()) / (1000 * 60 * 60));
+    
+    let level = "";
+    let priority = "";
+    let notifyPartner = false;
 
-    let newLevel = 0;
-    let reason = "";
+    // T+Ladder Logic
+    if (hoursInactive >= 72) { level = "T+72"; priority = "emergency"; notifyPartner = true; }
+    else if (hoursInactive >= 48) { level = "T+48"; priority = "critical"; notifyPartner = true; }
+    else if (hoursInactive >= 24) { level = "T+24"; priority = "high"; notifyPartner = false; }
+    else if (hoursInactive >= 0 && matter.risk_score >= 80) { level = "T+0"; priority = "urgent"; notifyPartner = false; }
 
-    if (daysInactive >= 21) {
-      newLevel = 3;
-      reason = "Critical: 21+ days of total inactivity.";
-    } else if (daysInactive >= 14) {
-      newLevel = 2;
-      reason = "Urgent: 14+ days of inactivity. Escalating to Partner.";
-    } else if (daysInactive >= 7) {
-      newLevel = 1;
-      reason = "Reminder: 7+ days of inactivity detected.";
-    }
+    if (level) {
+        // Check if already escalated at this level
+        const { data: existing } = await supabase
+            .from("escalations")
+            .select("id")
+            .eq("case_id", matter.id)
+            .eq("level", level)
+            .maybeSingle();
 
-    if (newLevel > 0) {
-      // Check current escalation level to avoid duplicates
-      const { data: currentEsc } = await supabase
-        .from("escalations")
-        .select("level")
-        .eq("case_id", matter.id)
-        .eq("status", "open")
-        .maybeSingle();
+        if (!existing) {
+            // A. Record Escalation
+            await supabase.from("escalations").insert({
+                case_id: matter.id,
+                firm_id: matter.firm_id,
+                level: level,
+                priority: priority,
+                status: "open",
+                reason: `Inactivity for ${hoursInactive} hours on high-risk matter.`
+            });
 
-      if (!currentEsc || currentEsc.level < newLevel) {
-        // A. Create/Update Escalation
-        const { error: escErr } = await supabase.from("escalations").upsert({
-          case_id: matter.id,
-          level: newLevel,
-          reason,
-          status: "open",
-          escalated_to: matter.primary_lawyer_id, // MP gets the escalation
-          triggered_at: now.toISOString()
-        }, { onConflict: 'case_id, level' });
+            // B. Send Real Emails (Behavior 2 Core)
+            if (RESEND_API_KEY) {
+                // 1. Get primary contact (Assigned Associate)
+                const targetEmails: string[] = [];
+                if (matter.profiles?.email) targetEmails.push(matter.profiles.email);
 
-        // B. Stage Notification for Human Approval
-        // Notifications are unconfirmed by default
-        await supabase.from("notifications").insert({
-          case_id: matter.id,
-          user_id: matter.primary_lawyer_id,
-          title: `Escalation Required: ${matter.client_name}`,
-          message: `${reason} Please approve notification to associate.`,
-          type: "escalation",
-          confirmed_by_human: false
-        });
+                // 2. Get Escalation Contacts (configured in Settings > Recipients)
+                if (notifyPartner) {
+                    const { data: extRecipients } = await supabase
+                        .from("briefing_recipients")
+                        .select("email")
+                        .eq("firm_id", matter.firm_id)
+                        .eq("is_active", true)
+                        .eq("receive_escalations", true);
+                    
+                    if (extRecipients) {
+                        extRecipients.forEach(r => {
+                            if (!targetEmails.includes(r.email)) targetEmails.push(r.email);
+                        });
+                    }
+                }
 
-        // C. Update Case Risk Score
-        const riskBump = newLevel * 10;
-        await supabase.from("cases").update({ 
-           risk_score: Math.min(100, (matter.risk_score || 0) + riskBump) 
-        }).eq("id", matter.id);
+                if (targetEmails.length > 0) {
+                    const subject = `[ALOS ${priority.toUpperCase()}] Escalation: ${matter.client_name}`;
+                    const body = `ALOS has detected a ${level} escalation for ${matter.client_name} at ${matter.firms.name}.\n\nPriority: ${priority.toUpperCase()}\nStatus: ${priority === 'emergency' ? 'IMMEDIATE PARTNER ACTION REQUIRED' : 'Needs attention'}\n\nPlease update the case immediately to reset the autonomous tracker.`;
+                    
+                    const res = await fetch("https://api.resend.com/emails", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${RESEND_API_KEY}` },
+                        body: JSON.stringify({
+                            from: "ALOS Intelligence <alerts@alos.ai>",
+                            to: targetEmails,
+                            subject: subject,
+                            text: body
+                        })
+                    });
 
-        // D. Log Decision
-        await supabase.from("workflow_logs").insert({
-          workflow_name: "inaction-escalation",
-          case_id: matter.id,
-          action_taken: `Escalated to Level ${newLevel}`,
-          decision_reason: reason,
-          payload: { daysInactive, previousLevel: currentEsc?.level || 0 }
-        });
-
-        results.push({ case_id: matter.id, action: "escalated", level: newLevel });
-      }
+                    // C. Log Email (Behavior 2 specs)
+                    await supabase.from("email_logs").insert({
+                        firm_id: matter.firm_id,
+                        recipient: targetEmails.join(", "),
+                        subject: subject,
+                        status: res.ok ? "sent" : "failed",
+                        meta: { level, hoursInactive, priority }
+                    });
+                }
+            }
+        }
     }
   }
 
-  return new Response(
-    JSON.stringify({ success: true, processed: cases.length, actions: results }),
-    { headers: { "Content-Type": "application/json" } }
-  );
+  return new Response(JSON.stringify({ success: true }), { headers: { "Content-Type": "application/json" } });
 });

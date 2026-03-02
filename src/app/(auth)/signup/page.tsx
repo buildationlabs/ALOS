@@ -13,21 +13,6 @@ const ROLES = [
         label: "Managing Partner / Owner",
         description: "Governance layer — full oversight, risk control & firm management",
     },
-    {
-        value: "associate",
-        label: "Associate",
-        description: "Execution layer — case management, court & client work",
-    },
-    {
-        value: "paralegal",
-        label: "Paralegal",
-        description: "Support layer — documentation, filing & coordination",
-    },
-    {
-        value: "admin",
-        label: "Admin",
-        description: "Operations layer — billing, scheduling & reports",
-    },
 ];
 
 export default function SignupPage() {
@@ -44,7 +29,7 @@ export default function SignupPage() {
         password: "",
         confirmPassword: "",
         firmName: "",
-        role: "associate",
+        role: "managing_partner",
     });
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -69,7 +54,8 @@ export default function SignupPage() {
 
         const supabase = createClient();
 
-        const { error: signUpError } = await supabase.auth.signUp({
+        // 1. Auth Sign Up
+        const { data: authData, error: signUpError } = await supabase.auth.signUp({
             email: formData.email,
             password: formData.password,
             options: {
@@ -85,14 +71,51 @@ export default function SignupPage() {
         if (signUpError) {
             setError(signUpError.message);
             setLoading(false);
-        } else {
-            setSuccess(true);
-            setLoading(false);
-            setTimeout(() => {
-                router.push("/dashboard");
-                router.refresh();
-            }, 2000);
+            return;
         }
+
+        const user = authData.user;
+        if (!user) {
+            setError("Something went wrong during sign up.");
+            setLoading(false);
+            return;
+        }
+
+        // 2. Create Firm (Phase 0)
+        const { data: firmData, error: firmError } = await supabase
+            .from('firms')
+            .insert({ name: formData.firmName })
+            .select()
+            .single();
+
+        if (firmError) {
+            setError(`Firm creation failed: ${firmError.message}`);
+            setLoading(false);
+            return;
+        }
+
+        // 3. Create Profile (Phase 0)
+        const { error: profileError } = await supabase
+            .from('profiles')
+            .insert({
+                id: user.id,
+                firm_id: firmData.id,
+                full_name: formData.fullName,
+                role: formData.role
+            });
+
+        if (profileError) {
+            setError(`Profile creation failed: ${profileError.message}`);
+            setLoading(false);
+            return;
+        }
+
+        setSuccess(true);
+        setLoading(false);
+        setTimeout(() => {
+            router.push("/dashboard");
+            router.refresh();
+        }, 2000);
     };
 
     if (success) {
@@ -104,13 +127,13 @@ export default function SignupPage() {
                             <CheckCircle className="h-8 w-8 text-green-600" />
                         </div>
                         <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                            Account Created!
+                            Firm Registered!
                         </h2>
                         <p className="text-gray-600 mb-1">
                             Welcome to ALOS. Your <strong>7-day free trial</strong> has started.
                         </p>
                         <p className="text-sm text-gray-500">
-                            Redirecting to your dashboard...
+                            Redirecting to your firm's dashboard...
                         </p>
                         <div className="mt-4">
                             <Loader2 className="h-5 w-5 animate-spin text-primary mx-auto" />
@@ -129,7 +152,7 @@ export default function SignupPage() {
                     <ALOSLogo size="lg" variant="full" />
                 </div>
                 <p className="mt-4 text-center text-sm text-gray-600">
-                    Create your account · Start your <strong>7-day free trial</strong>
+                    Register your firm · Start your <strong>7-day free trial</strong>
                 </p>
             </div>
 
@@ -187,28 +210,8 @@ export default function SignupPage() {
                             />
                         </div>
 
-                        {/* Role Selection */}
-                        <div>
-                            <label htmlFor="role" className="block text-sm font-medium text-gray-700">
-                                Your Role
-                            </label>
-                            <select
-                                id="role"
-                                name="role"
-                                value={formData.role}
-                                onChange={handleChange}
-                                className="mt-1 block w-full px-3 py-2 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary sm:text-sm"
-                            >
-                                {ROLES.map((r) => (
-                                    <option key={r.value} value={r.value}>
-                                        {r.label}
-                                    </option>
-                                ))}
-                            </select>
-                            <p className="mt-1 text-xs text-gray-500">
-                                {ROLES.find(r => r.value === formData.role)?.description}
-                            </p>
-                        </div>
+                        {/* Note: Roles are now managed via invitations */}
+                        <input type="hidden" name="role" value="managing_partner" />
 
                         {/* Password */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
