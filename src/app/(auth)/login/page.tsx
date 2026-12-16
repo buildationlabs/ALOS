@@ -1,16 +1,23 @@
 "use client";
 
 import { createClient } from "@/utils/supabase/client";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Loader2, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { Loader2, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { ALOSLogo } from "@/components/brand/ALOSLogo";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 
-export default function LoginPage() {
+function LoginForm() {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const initialAuthError =
+        searchParams.get("error") === "auth_failed"
+            ? "Your confirmation link could not be verified or has expired. Please try signing in or request a new link."
+            : null;
+
     const [loginLoading, setLoginLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(initialAuthError);
     const [showPassword, setShowPassword] = useState(false);
 
     const [email, setEmail] = useState("");
@@ -20,26 +27,30 @@ export default function LoginPage() {
         e.preventDefault();
         setLoginLoading(true);
         setError(null);
-        const supabase = createClient();
 
-        const { error } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-        });
+        try {
+            const supabase = createClient();
+            const { error: signInError } = await supabase.auth.signInWithPassword({
+                email: email.trim(),
+                password,
+            });
 
-        if (error) {
-            setError(error.message);
+            if (signInError) {
+                setError(getFriendlyErrorMessage(signInError, "login"));
+                setLoginLoading(false);
+            } else {
+                router.push("/dashboard");
+                router.refresh();
+            }
+        } catch (err) {
+            setError(getFriendlyErrorMessage(err, "login"));
             setLoginLoading(false);
-        } else {
-            router.push("/dashboard");
-            router.refresh();
         }
     };
 
     return (
         <div className="min-h-screen bg-surface-muted flex flex-col justify-center py-12 sm:px-6 lg:px-8">
             <div className="sm:mx-auto sm:w-full sm:max-w-md">
-                {/* Logo */}
                 <div className="flex justify-center">
                     <ALOSLogo size="lg" variant="full" />
                 </div>
@@ -50,7 +61,6 @@ export default function LoginPage() {
 
             <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
                 <div className="bg-white py-8 px-4 shadow-lg sm:rounded-xl sm:px-10">
-                    {/* Email/Password Form */}
                     <form onSubmit={handleLogin} className="space-y-5">
                         <div>
                             <label htmlFor="login-email" className="block text-sm font-medium text-gray-700">
@@ -108,7 +118,6 @@ export default function LoginPage() {
                         </button>
                     </form>
 
-                    {/* Create Account Link */}
                     <div className="mt-5 text-center">
                         <Link
                             href="/signup"
@@ -118,7 +127,6 @@ export default function LoginPage() {
                         </Link>
                     </div>
 
-                    {/* Error */}
                     {error && (
                         <div className="mt-4 bg-red-50 border-l-4 border-red-400 p-4 rounded">
                             <p className="text-sm text-red-700">{error}</p>
@@ -127,5 +135,19 @@ export default function LoginPage() {
                 </div>
             </div>
         </div>
+    );
+}
+
+export default function LoginPage() {
+    return (
+        <Suspense
+            fallback={
+                <div className="min-h-screen flex items-center justify-center bg-surface-muted">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            }
+        >
+            <LoginForm />
+        </Suspense>
     );
 }

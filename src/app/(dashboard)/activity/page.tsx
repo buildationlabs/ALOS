@@ -26,14 +26,15 @@ const ActivityIconMap = {
 };
 
 interface ActivityPageProps {
-    searchParams: {
+    searchParams: Promise<{
         page?: string;
-    };
+    }>;
 }
 
 export default async function ActivityPage({ searchParams }: ActivityPageProps) {
     const supabase = await createClient();
-    const currentPage = parseInt(searchParams.page || "1");
+    const resolvedParams = await searchParams;
+    const currentPage = parseInt(resolvedParams.page || "1");
 
     // Fetch activities with related case and user data
     const from = (currentPage - 1) * PAGE_SIZE;

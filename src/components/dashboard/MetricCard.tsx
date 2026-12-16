@@ -55,7 +55,7 @@ export function MetricCard({
             <div
                 className={clsx(
                     "p-3 rounded-md",
-                    urgent ? "bg-red-100 text-danger" : "bg-blue-50 text-primary"
+                    urgent ? "bg-red-100 text-danger" : "bg-slate-100 text-primary"
                 )}
             >
                 <Icon className="h-6 w-6" aria-hidden="true" />

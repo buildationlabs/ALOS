@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Bell, Search } from "lucide-react";
 import { useUser } from "@/components/providers/UserProvider";
 import clsx from "clsx";
@@ -8,10 +9,10 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 
 const roleBadgeColors: Record<string, string> = {
-    managing_partner: "bg-purple-100 text-purple-700",
-    associate: "bg-blue-100 text-blue-700",
-    paralegal: "bg-green-100 text-green-700",
-    admin: "bg-orange-100 text-orange-700",
+    managing_partner: "bg-slate-900 text-white",
+    associate: "bg-slate-200 text-slate-800",
+    paralegal: "bg-slate-100 text-slate-700 border border-slate-200",
+    admin: "bg-slate-800 text-slate-100",
 };
 
 const roleLabels: Record<string, string> = {
@@ -23,6 +24,8 @@ const roleLabels: Record<string, string> = {
 
 export function Header() {
     const user = useUser();
+    const router = useRouter();
+    const [searchQuery, setSearchQuery] = useState("");
     const [unreadCount, setUnreadCount] = useState(0);
     const [showNotifications, setShowNotifications] = useState(false);
     const [notifications, setNotifications] = useState<
@@ -45,7 +48,6 @@ export function Header() {
             if (count !== null) setUnreadCount(count);
         }
 
-        // Only fetch for roles that receive escalations
         if (user.role === "managing_partner" || user.role === "associate") {
             fetchNotifications();
         }
@@ -64,22 +66,30 @@ export function Header() {
         setUnreadCount((prev) => Math.max(0, prev - 1));
     };
 
+    const handleSearchSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!searchQuery.trim()) return;
+        router.push(user.role === "admin" ? "/billing" : "/cases");
+    };
+
     return (
         <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 sticky top-0 z-10">
             {/* Search Bar */}
-            <div className="w-full max-w-lg relative hidden md:block">
+            <form onSubmit={handleSearchSubmit} className="w-full max-w-lg relative hidden md:block">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <Search className="h-4 w-4 text-gray-400" />
                 </div>
                 <input
                     type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
                     className="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-md leading-5 bg-gray-50 placeholder-gray-400 focus:outline-none focus:bg-white focus:ring-1 focus:ring-primary focus:border-primary sm:text-sm transition duration-150 ease-in-out"
                     placeholder="Search cases, clients, or documents..."
                 />
-            </div>
+            </form>
 
             {/* Right Actions */}
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-4 ml-auto">
                 {/* Escalation Notification Bell */}
                 {(user.role === "managing_partner" || user.role === "associate") && (
                     <div className="relative">
@@ -95,7 +105,6 @@ export function Header() {
                             )}
                         </button>
 
-                        {/* Notification Dropdown */}
                         {showNotifications && (
                             <>
                                 <div
@@ -152,15 +161,23 @@ export function Header() {
                     </div>
                 )}
 
-                <Link href="/settings" className="flex items-center hover:bg-gray-50 p-2 rounded-lg transition-colors group">
-                    <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-white font-medium text-sm group-hover:bg-primary-light transition-colors">
-                        {user.name.charAt(0)}
-                    </div>
+                <Link href="/settings" className="flex items-center hover:bg-gray-50 p-1.5 rounded-lg transition-colors group">
+                    {user.avatar_url ? (
+                        <img
+                            src={user.avatar_url}
+                            alt={user.name}
+                            className="h-8 w-8 rounded-full object-cover border border-gray-200"
+                        />
+                    ) : (
+                        <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-white font-medium text-sm group-hover:bg-primary-light transition-colors">
+                            {user.name.charAt(0)}
+                        </div>
+                    )}
                     <div className="ml-3 hidden md:block">
                         <p className="text-sm font-medium text-gray-700 group-hover:text-primary transition-colors">{user.name}</p>
                         <span
                             className={clsx(
-                                "inline-block text-xs font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide",
+                                "inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide",
                                 badgeColor
                             )}
                         >

@@ -5,27 +5,27 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 
-  /* ── Brand Palette ── */
-  --color-primary: #1e3a5f;
-  --color-primary-light: #2c5282;
+  /* ── Brand Palette: Obsidian & Crisp White (matches ALOS Shield) ── */
+  --color-primary: #0f172a;
+  --color-primary-light: #1e293b;
   --color-primary-foreground: #ffffff;
 
-  --color-secondary: #4a5568;
+  --color-secondary: #475569;
   --color-secondary-foreground: #ffffff;
 
-  --color-accent: #d4af37;
-  --color-accent-foreground: #1e3a5f;
+  --color-accent: #f1f5f9;
+  --color-accent-foreground: #0f172a;
 
   /* ── Semantic ── */
-  --color-success: #2f855a;
-  --color-warning: #d69e2e;
-  --color-danger: #c53030;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
 
   /* ── Surfaces ── */
   --color-surface: #ffffff;
-  --color-surface-muted: #f7fafc;
+  --color-surface-muted: #f8fafc;
   --color-background: #ffffff;
-  --color-foreground: #171717;
+  --color-foreground: #0f172a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -43,7 +43,7 @@ body {
 
 /* ── Custom Scrollbar ── */
 .scrollbar-thin::-webkit-scrollbar {
-  width: 4px;
+  width: 5px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-track {
@@ -51,10 +51,10 @@ body {
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: var(--color-primary-light);
+  background: #334155;
   border-radius: 20px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: var(--color-accent);
+  background: #94a3b8;
 }

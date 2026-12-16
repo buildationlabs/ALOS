@@ -1,19 +1,21 @@
 import { createClient } from "@/utils/supabase/server";
 import { ActiveCasesTable } from "@/components/dashboard/ActiveCasesTable";
+import { AskAlosCasesButton } from "@/components/cases/AskAlosCasesButton";
 import Link from "next/link";
-import { Plus, Filter, Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 
 interface CasesPageProps {
-    searchParams: {
+    searchParams: Promise<{
         page?: string;
-    };
+    }>;
 }
 
 const PAGE_SIZE = 15;
 
 export default async function CasesPage({ searchParams }: CasesPageProps) {
     const supabase = await createClient();
-    const currentPage = parseInt(searchParams.page || "1");
+    const resolvedSearchParams = await searchParams;
+    const currentPage = parseInt(resolvedSearchParams.page || "1");
 
     const from = (currentPage - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
@@ -72,17 +74,7 @@ export default async function CasesPage({ searchParams }: CasesPageProps) {
 
                 <div className="flex items-center gap-3">
                     <div className="h-4 w-[1px] bg-gray-200 hidden lg:block mx-2"></div>
-                    <button
-                        onClick={() => {
-                            window.dispatchEvent(new CustomEvent('alos:open-chat', {
-                                detail: { prompt: "Find me all urgent cases that need attention." }
-                            }));
-                        }}
-                        className="flex items-center gap-2 px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-all shadow-sm group"
-                    >
-                        <Sparkles className="h-4 w-4 text-accent group-hover:scale-110 transition-transform" />
-                        <span>Ask ALOS to find cases</span>
-                    </button>
+                    <AskAlosCasesButton />
                 </div>
             </div>
 

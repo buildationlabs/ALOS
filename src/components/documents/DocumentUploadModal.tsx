@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { useUser } from "@/components/providers/UserProvider";
 import { X, Upload, Loader2, FileText, CheckCircle2 } from "lucide-react";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 
 interface DocumentUploadModalProps {
     onClose: () => void;
@@ -50,13 +51,13 @@ export function DocumentUploadModal({ onClose, onSuccess }: DocumentUploadModalP
             .upload(filePath, file);
 
         if (uploadError) {
-            setError(`Storage error: ${uploadError.message}`);
+            setError(getFriendlyErrorMessage(uploadError));
             setLoading(false);
             return;
         }
 
         // 3. Register in 'documents' table
-        const { error: dbError } = await supabase
+        const { data: insertedDoc, error: dbError } = await supabase
             .from('documents')
             .insert({
                 case_id: selectedCaseId,
@@ -65,17 +66,19 @@ export function DocumentUploadModal({ onClose, onSuccess }: DocumentUploadModalP
                 doc_type: docType,
                 file_path: filePath,
                 status: 'uploaded'
-            });
+            })
+            .select('id')
+            .single();
 
         if (dbError) {
-            setError(`Database error: ${dbError.message}`);
+            setError(getFriendlyErrorMessage(dbError));
             setLoading(false);
             return;
         }
 
         setLoading(false);
 
-        // 3. Trigger Autonomous RAG Processing (Behavior 5)
+        // 4. Trigger Autonomous RAG Processing (Behavior 5)
         const { data: { session } } = await supabase.auth.getSession();
         fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/process-document-rag`, {
             method: "POST",
@@ -84,8 +87,7 @@ export function DocumentUploadModal({ onClose, onSuccess }: DocumentUploadModalP
                 "Authorization": `Bearer ${session?.access_token}`
             },
             body: JSON.stringify({
-                document_id: (supabase as any).last_inserted_id || "", // Note: Need a better way to get ID or return it from insert
-                document_id_placeholder: "handled",
+                document_id: insertedDoc?.id || "",
                 firm_id: user.firm_id,
                 case_id: selectedCaseId,
                 storage_path: filePath

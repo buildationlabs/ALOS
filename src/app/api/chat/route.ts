@@ -1,4 +1,4 @@
-import { createOpenAI } from '@ai-sdk/openai';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { streamText, tool, convertToModelMessages } from 'ai';
 import { z } from 'zod';
 import { createClient } from '@/utils/supabase/server';
@@ -6,16 +6,40 @@ import { createClient } from '@/utils/supabase/server';
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
-    const { messages } = await req.json();
     const supabase = await createClient();
+    const {
+        data: { user },
+        error: authError,
+    } = await supabase.auth.getUser();
 
-    const openrouter = createOpenAI({
-        baseURL: 'https://openrouter.ai/api/v1',
-        apiKey: process.env.OPENROUTER_API_KEY!,
+    if (authError || !user) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    }
+
+    const { data: profile } = await supabase
+        .from('profiles')
+        .select('firm_id')
+        .eq('id', user.id)
+        .single();
+
+    if (!profile?.firm_id) {
+        return new Response(JSON.stringify({ error: 'Forbidden' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    }
+
+    const { messages } = await req.json();
+
+    const google = createGoogleGenerativeAI({
+        apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || '',
     });
 
     const result = streamText({
-        model: openrouter(process.env.OPENROUTER_MODEL || 'google/gemini-3-pro-preview'),
+        model: google(process.env.GEMINI_MODEL || 'gemini-2.5-flash'),
         system: `You are ALOS (Automated Legal Operating System), the firm's Digital Junior Associate.
         PERSONA: You are the associate who never sleeps, never falls sick, and never makes clerical errors. You are proactive, tireless, and deeply integrated into the firm's operations.
 
@@ -119,6 +143,8 @@ export async function POST(req: Request) {
                 execute: async ({ case_id, memo_content, memo_type }) => {
                     const { error } = await supabase.from('activities').insert({
                         case_id,
+                        user_id: user.id,
+                        firm_id: profile.firm_id,
                         activity_type: 'note',
                         description: `[DRAFT ${memo_type.toUpperCase()}] ${memo_content.substring(0, 100)}...`
                     });

@@ -4,37 +4,97 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+const CRON_SECRET = Deno.env.get("CRON_SECRET");
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
+};
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
 
 Deno.serve(async (req) => {
-  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-  
-  // 0. Parse filter (optional firm_id or recipient_email)
-  let filterFirmId: string | null = null;
-  try {
-      const body = await req.json();
-      filterFirmId = body.firm_id || null;
-  } catch (e) { /* ignore */ }
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
 
-  // 1. Fetch firms to process
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+
+  let body: { firm_id?: string } = {};
+  try {
+    body = await req.json();
+  } catch {
+    body = {};
+  }
+
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  const cronHeader = req.headers.get("x-cron-secret");
+
+  const isServiceCall =
+    (SUPABASE_SERVICE_ROLE_KEY && token === SUPABASE_SERVICE_ROLE_KEY) ||
+    (CRON_SECRET && cronHeader === CRON_SECRET);
+
+  let filterFirmId: string | null = body.firm_id || null;
+
+  if (!isServiceCall) {
+    if (!token) return jsonResponse({ error: "Unauthorized" }, 401);
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !user) return jsonResponse({ error: "Unauthorized" }, 401);
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("firm_id, role")
+      .eq("id", user.id)
+      .single();
+
+    if (!profile?.firm_id) return jsonResponse({ error: "Forbidden" }, 403);
+    if (body.firm_id && body.firm_id !== profile.firm_id) {
+      return jsonResponse({ error: "Forbidden: cross-firm access denied" }, 403);
+    }
+
+    // Force user-triggered briefings to only run for the caller's own firm
+    filterFirmId = profile.firm_id;
+  }
+
   let firmsQuery = supabase.from("firms").select("id, name");
   if (filterFirmId) firmsQuery = firmsQuery.eq("id", filterFirmId);
-  
+
   const { data: firms } = await firmsQuery;
-  if (!firms) return new Response("No firms found", { status: 200 });
+  if (!firms || firms.length === 0) return jsonResponse({ success: true, processed: 0 });
 
   for (const firm of firms) {
-    // 2. Aggregate Stats for this Firm
-    const { data: cases } = await supabase.from("cases").select("id, risk_score").eq("firm_id", firm.id).eq("status", "active");
-    const { data: escalations } = await supabase.from("escalations").select("id").eq("firm_id", firm.id).eq("status", "open");
-    const { data: deadlines } = await supabase.from("deadlines").select("id").eq("firm_id", firm.id).eq("completed", false);
-    const { data: discovery } = await supabase.from("discovery_tracker").select("id").eq("firm_id", firm.id).eq("status", "pending");
+    const { data: cases } = await supabase
+      .from("cases")
+      .select("id, risk_score")
+      .eq("firm_id", firm.id)
+      .eq("status", "active");
+    const { data: escalations } = await supabase
+      .from("escalations")
+      .select("id")
+      .eq("firm_id", firm.id)
+      .eq("status", "open");
+    const { data: deadlines } = await supabase
+      .from("deadlines")
+      .select("id")
+      .eq("firm_id", firm.id)
+      .eq("completed", false);
+    const { data: discovery } = await supabase
+      .from("discovery_tracker")
+      .select("id")
+      .eq("firm_id", firm.id)
+      .eq("status", "pending");
 
-    const highRiskCount = cases?.filter(c => (c.risk_score || 0) >= 70).length || 0;
+    const highRiskCount = cases?.filter((c) => (c.risk_score || 0) >= 70).length || 0;
     const openEscalations = escalations?.length || 0;
     const pendingDeadlines = deadlines?.length || 0;
     const pendingDiscovery = discovery?.length || 0;
 
-    // 3. Generate AI Intelligence Brief
     const prompt = `
       System: You are ALOS, an autonomous junior associate at ${firm.name}.
       Task: Brief the Managing Partner on firm health.
@@ -43,26 +103,35 @@ Deno.serve(async (req) => {
       - Open Escalations: ${openEscalations}
       - Imminent Deadlines: ${pendingDeadlines}
       - Discovery Requests Pending: ${pendingDiscovery}
-      
-      Requirements: 
+
+      Requirements:
       - Tone: Professional, ultra-concise, action-oriented.
-      - Max 3 bullet points. 
+      - Max 3 bullet points.
       - Start with "Good morning, Partner. Here is your firm intelligence report."
     `;
 
     let briefingContent = "System check: Stable. All metrics within normal range.";
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`, {
-        method: "POST",
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-      });
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`,
+        {
+          method: "POST",
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        }
+      );
       const result = await response.json();
-      briefingContent = result.candidates[0].content.parts[0].text;
+      if (result?.candidates?.[0]?.content?.parts?.[0]?.text) {
+        briefingContent = result.candidates[0].content.parts[0].text;
+      }
     } catch (e) {
       console.error(`Gemini Error for firm ${firm.id}:`, e);
     }
 
-    // 4. Distribute to recipients
+    await supabase.from("briefings").insert({
+      firm_id: firm.id,
+      content: briefingContent,
+    });
+
     const { data: recipients } = await supabase
       .from("briefing_recipients")
       .select("email, name")
@@ -71,34 +140,40 @@ Deno.serve(async (req) => {
       .eq("receive_daily_brief", true);
 
     if (!recipients || recipients.length === 0) continue;
-
     if (!RESEND_API_KEY) {
-        console.error("RESEND_API_KEY missing");
-        continue;
+      console.error("RESEND_API_KEY missing");
+      continue;
     }
 
     for (const recipient of recipients) {
-        const subject = `[ALOS Intelligence] Daily Brief: ${firm.name}`;
-        const res = await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${RESEND_API_KEY}` },
-          body: JSON.stringify({
-            from: "ALOS Intelligence <intelligence@alos.ai>",
-            to: [recipient.email],
-            subject: subject,
-            text: briefingContent
-          })
-        });
+      const subject = `[ALOS Intelligence] Daily Brief: ${firm.name}`;
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${RESEND_API_KEY}`,
+        },
+        body: JSON.stringify({
+          from: "ALOS Intelligence <onboarding@resend.dev>",
+          to: [recipient.email],
+          subject,
+          text: briefingContent,
+        }),
+      });
 
-        await supabase.from("email_logs").insert({
-          firm_id: firm.id,
-          recipient: recipient.email,
-          subject: subject,
-          status: res.ok ? "sent" : "failed",
-          meta: { type: "daily_brief", mode: filterFirmId ? "on-demand" : "scheduled" }
-        });
+      await supabase.from("email_logs").insert({
+        firm_id: firm.id,
+        recipient: recipient.email,
+        recipient_email: recipient.email,
+        recipient_name: recipient.name,
+        email_type: filterFirmId ? "daily_brief" : "weekly_report",
+        subject,
+        body: briefingContent,
+        status: res.ok ? "sent" : "failed",
+        meta: { type: "daily_brief", mode: filterFirmId ? "on-demand" : "scheduled" },
+      });
     }
   }
 
-  return new Response(JSON.stringify({ success: true }), { headers: { "Content-Type": "application/json" } });
+  return jsonResponse({ success: true });
 });
