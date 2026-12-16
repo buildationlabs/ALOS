@@ -8,8 +8,9 @@ import { BillingOverview } from "@/components/dashboard/BillingOverview";
 import { RecentActivityCard } from "@/components/dashboard/RecentActivityCard";
 import { CortexIntelligenceCard, type IntelligenceAlert } from "@/components/dashboard/CortexIntelligenceCard";
 import { AskAlosBar } from "@/components/dashboard/AskAlosBar";
+import { ALOSLogo } from "@/components/brand/ALOSLogo";
 import Link from "next/link";
-import { subDays, format } from "date-fns";
+import { subDays } from "date-fns";
 import {
     AlertTriangle,
     Briefcase,
@@ -19,7 +20,6 @@ import {
     Users,
     ClipboardList,
     Plus,
-    Building2
 } from "lucide-react";
 import { redirect } from "next/navigation";
 import { SignInBriefingTrigger } from "@/components/dashboard/SignInBriefingTrigger";
@@ -35,149 +35,110 @@ export default async function DashboardPage() {
     const userName = profile.name;
     const userRole = profile.role;
     const firmName = profile.firm_name;
-    const firmId = profile.firm_id;
 
-    // Fetch cases - Isolated by firm via RLS
-    const { data: cases } = await supabase
-        .from("cases")
-        .select("*")
-        .order("risk_score", { ascending: false });
+    const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
 
-    const activeCases = cases || [];
+    // Run core dashboard queries in parallel to minimize latency
+    const [
+        casesResult,
+        recCountResult,
+        docCountResult,
+        revenueResult,
+        escCountResult,
+        invCountResult,
+        discCountResult,
+        notifCountResult,
+        profilesCountResult,
+        activitiesResult,
+    ] = await Promise.all([
+        supabase.from("cases").select("*").order("risk_score", { ascending: false }),
+        supabase.from("recommendations").select("*", { count: "exact", head: true }).eq("status", "pending"),
+        supabase.from("documents").select("*", { count: "exact", head: true }).eq("status", "pending"),
+        supabase.from("invoices").select("amount").eq("status", "paid").gt("paid_at", thirtyDaysAgo),
+        userRole === "managing_partner"
+            ? supabase.from("escalations").select("*", { count: "exact", head: true }).eq("status", "open")
+            : Promise.resolve({ count: 0 }),
+        userRole === "admin"
+            ? supabase.from("invoices").select("*", { count: "exact", head: true }).eq("status", "pending")
+            : Promise.resolve({ count: 0 }),
+        supabase.from("discovery_tracker").select("*", { count: "exact", head: true }).eq("status", "pending"),
+        supabase.from("notifications").select("*", { count: "exact", head: true }).eq("confirmed_by_human", false),
+        userRole === "admin" || userRole === "managing_partner"
+            ? supabase.from("profiles").select("*", { count: "exact", head: true })
+            : Promise.resolve({ count: 0 }),
+        userRole === "admin" || userRole === "managing_partner"
+            ? supabase
+                  .from("activities")
+                  .select("*, user:profiles(name), case:cases(client_name)")
+                  .order("created_at", { ascending: false })
+                  .limit(5)
+            : Promise.resolve({ data: [] }),
+    ]);
+
+    const activeCases = casesResult.data || [];
     const displayedCases = activeCases.slice(0, 15);
-
-    // Metrics
     const totalCases = activeCases.length;
     const highRiskCases = activeCases.filter((c) => (c.risk_score || 0) > 60).length;
-    const mediumRiskCases = activeCases.filter(
-        (c) => (c.risk_score || 0) > 30 && (c.risk_score || 0) <= 60
-    ).length;
-    const lowRiskCases = activeCases.filter((c) => (c.risk_score || 0) <= 30).length;
 
-    // Fetch role-specific data
-    let escalationCount = 0;
-    let pendingRecommendations = 0;
-    let systemUserCount = 0;
-    let pendingInvoices = 0;
-    let pendingDiscovery = 0;
-    let pendingDocuments = 0;
-    let monthlyRevenue = 0;
-    let recentActivities: any[] = [];
+    const pendingRecommendations = recCountResult.count || 0;
+    const pendingDocuments = docCountResult.count || 0;
+    const monthlyRevenue =
+        revenueResult.data?.reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0) || 0;
+    const escalationCount = escCountResult.count || 0;
+    const pendingInvoices = invCountResult.count || 0;
+    const pendingDiscovery = discCountResult.count || 0;
+    const notificationsToApprove = notifCountResult.count || 0;
+    const systemUserCount = profilesCountResult.count || 0;
 
-    // 1. Fetch Shared Metrics
-    const { count: recCount } = await supabase
-        .from("recommendations")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "pending");
-    pendingRecommendations = recCount || 0;
-
-    const { count: docCount } = await supabase
-        .from("documents")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "pending");
-    pendingDocuments = docCount || 0;
-
-    // 2. Fetch Billing (Sum of paid invoices this month)
-    const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
-    const { data: revenueData } = await supabase
-        .from("invoices")
-        .select("amount")
-        .eq("status", "paid")
-        .gt("paid_at", thirtyDaysAgo);
-
-    monthlyRevenue = revenueData?.reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0) || 0;
-
-    // 3. Fetch Role-Specific Data
-    if (userRole === "managing_partner") {
-        const { count: escCount } = await supabase
-            .from("escalations")
-            .select("*", { count: "exact", head: true })
-            .eq("status", "open");
-        escalationCount = escCount || 0;
-    }
-
-    if (userRole === "admin") {
-        const { count: invCount } = await supabase
-            .from("invoices")
-            .select("*", { count: "exact", head: true })
-            .eq("status", "pending");
-        pendingInvoices = invCount || 0;
-    }
-
-    const { count: discCount } = await supabase
-        .from("discovery_tracker")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "pending");
-    pendingDiscovery = discCount || 0;
-
-    const { count: pendingNotifCount } = await supabase
-        .from("notifications")
-        .select("*", { count: "exact", head: true })
-        .eq("confirmed_by_human", false);
-    const notificationsToApprove = pendingNotifCount || 0;
-
-    if (userRole === "admin" || userRole === "managing_partner") {
-        const { count } = await supabase
-            .from("profiles")
-            .select("*", { count: "exact", head: true });
-        systemUserCount = count || 0;
-
-        const { data: activities } = await supabase
-            .from("activities")
-            .select(`
-                *,
-                user:profiles(name),
-                case:cases(client_name)
-            `)
-            .order("created_at", { ascending: false })
-            .limit(5);
-
-        recentActivities = activities?.map(a => ({
+    const recentActivities =
+        (activitiesResult.data as any[])?.map((a) => ({
             ...a,
-            user_name: (a.user as any)?.name,
-            case_name: (a.case as any)?.client_name
+            user_name: a.user?.name,
+            case_name: a.case?.client_name,
         })) || [];
-    }
 
     // Intelligence Alert Logic
     const alerts: IntelligenceAlert[] = [];
-    const internalMemos: any[] = [];
-
     const fourteenDaysAgo = subDays(new Date(), 14).toISOString();
-    const stalledCases = activeCases.filter(c =>
-        (c.last_activity_at || c.created_at) < fourteenDaysAgo
+    const stalledCases = activeCases.filter(
+        (c) => (c.last_activity_at || c.created_at) < fourteenDaysAgo
     );
+
     if (stalledCases.length > 0) {
         alerts.push({
-            id: 'alert-stalled',
-            type: 'stall',
-            severity: stalledCases.length > 3 ? 'high' : 'medium',
+            id: "alert-stalled",
+            type: "stall",
+            severity: stalledCases.length > 3 ? "high" : "medium",
             title: `${stalledCases.length} Stalled Cases`,
             description: `Movement detected below threshold for ${stalledCases[0].client_name}.`,
-            href: `/automation`
+            href: "/automation",
         });
     }
 
-    // New: Automation Pending Approval Alert
     if (notificationsToApprove > 0) {
         alerts.push({
-            id: 'alert-automation',
-            type: 'anomaly',
-            severity: 'medium',
-            title: 'Automation Pending Approval',
+            id: "alert-automation",
+            type: "anomaly",
+            severity: "medium",
+            title: "Automation Pending Approval",
             description: `${notificationsToApprove} communications require partner verification.`,
-            href: '/automation'
+            href: "/automation",
         });
     }
 
     const isNewFirm = activeCases.length === 0;
 
+    // Non-blocking / fast-timeout briefing so dashboard never stalls on external LLM latency
     let briefingText = "";
     if (userRole !== "admin" && !isNewFirm) {
+        const fallback = `Good afternoon, ${userName}. Systems are operational. You have ${pendingDocuments} Document Pending, ${highRiskCases} High risk cases, and ${escalationCount} Escalations.`;
         try {
-            briefingText = await generateBriefing(userName, pendingDocuments, highRiskCases, escalationCount);
-        } catch (e) {
-            console.error("Briefing failed:", e);
+            briefingText = await Promise.race([
+                generateBriefing(userName, pendingDocuments, highRiskCases, escalationCount),
+                new Promise<string>((resolve) => setTimeout(() => resolve(fallback), 2000)),
+            ]);
+        } catch {
+            briefingText = fallback;
         }
     }
 
@@ -191,70 +152,58 @@ export default async function DashboardPage() {
     return (
         <div className="space-y-6">
             <SignInBriefingTrigger firmId={profile.firm_id || ""} />
+
+            {/* Search / Ask ALOS Bar */}
             <AskAlosBar />
 
-            {/* Top Bar Quick Actions for Premium UX */}
-            {!isNewFirm && (userRole === "managing_partner" || userRole === "associate") && (
-                <div className="flex justify-end">
-                    <Link href="/cases/new" className="inline-flex items-center px-6 py-3 bg-primary text-white rounded-lg font-medium hover:bg-primary-light shadow-sm hover:shadow-md transition-all">
-                        <Plus className="h-5 w-5 mr-2" /> New Case
-                    </Link>
-                </div>
-            )}
-
-            {/* Onboarding / "Fresh" State for New Firms */}
-            {isNewFirm && (
-                <div className="bg-primary/5 border border-primary/10 rounded-xl p-8 text-center space-y-4">
-                    <div className="h-16 w-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <Building2 className="h-8 w-8 text-primary" />
-                    </div>
-                    <h1 className="text-2xl font-bold text-gray-900">Welcome to ALOS, {firmName || "Partner"}</h1>
-                    <p className="text-gray-600 max-w-lg mx-auto">
-                        Your autonomous legal operating system is ready. Start by opening your first case or adding staff to your firm.
-                    </p>
-                    <div className="flex justify-center space-x-4">
-                        <Link href="/cases/new" className="inline-flex items-center px-6 py-3 bg-primary text-white rounded-lg font-medium hover:bg-primary-light transition-colors">
-                            <Plus className="h-4 w-4 mr-2" /> Open First Case
-                        </Link>
-                        {(userRole === 'admin' || userRole === 'managing_partner') && (
-                            <Link href="/settings/team" className="inline-flex items-center px-6 py-3 border border-gray-300 rounded-lg font-medium hover:bg-gray-50 transition-colors">
-                                <Users className="h-4 w-4 mr-2" /> Invite Staff
-                            </Link>
-                        )}
-                    </div>
-                </div>
-            )}
-
-            {!isNewFirm && userRole !== "admin" && (
-                <AIBriefingCard
-                    userName={userName}
-                    documentPending={pendingDocuments}
-                    riskCount={highRiskCases}
-                    escalationCount={escalationCount}
-                    briefingText={briefingText as string || "Analyzing firm data..."}
-                />
-            )}
-
-            {/* Metrics Grid */}
+            {/* Top Metrics Grid */}
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 <MetricCard
-                    title={userRole === "admin" ? "System Users" : (userRole === "managing_partner" ? "Total Firm Cases" : "My Active Cases")}
+                    title={
+                        userRole === "admin"
+                            ? "System Users"
+                            : userRole === "managing_partner"
+                              ? "Total Firm Cases"
+                              : "My Active Cases"
+                    }
                     value={userRole === "admin" ? systemUserCount : totalCases}
                     icon={userRole === "admin" ? Users : Briefcase}
                     href={userRole === "admin" ? "/settings" : "/cases"}
                 />
 
                 <MetricCard
-                    title={userRole === "admin" ? "Pending Invoices" : (userRole === "managing_partner" ? "High Risk Cases" : "Pending Actions")}
-                    value={userRole === "admin" ? pendingInvoices : (userRole === "managing_partner" ? highRiskCases : pendingRecommendations)}
+                    title={
+                        userRole === "admin"
+                            ? "Pending Invoices"
+                            : userRole === "managing_partner"
+                              ? "High Risk Cases"
+                              : "Pending Actions"
+                    }
+                    value={
+                        userRole === "admin"
+                            ? pendingInvoices
+                            : userRole === "managing_partner"
+                              ? highRiskCases
+                              : pendingRecommendations
+                    }
                     icon={userRole === "admin" ? FileText : AlertTriangle}
                     urgent={(userRole === "admin" ? pendingInvoices : highRiskCases) > 0}
-                    href={userRole === "admin" ? "/billing" : (userRole === "managing_partner" ? "/cases/filtered?type=high_risk" : "/cases/filtered?type=pending_tasks")}
+                    href={
+                        userRole === "admin"
+                            ? "/billing"
+                            : userRole === "managing_partner"
+                              ? "/cases/filtered?type=high_risk"
+                              : "/cases/filtered?type=pending_tasks"
+                    }
                 />
 
                 <MetricCard
                     title={userRole === "admin" ? "Monthly Revenue" : "Open Escalations"}
-                    value={userRole === "admin" ? `$${(monthlyRevenue / 1000).toFixed(1)}k` : escalationCount}
+                    value={
+                        userRole === "admin"
+                            ? `$${(monthlyRevenue / 1000).toFixed(1)}k`
+                            : escalationCount
+                    }
                     icon={userRole === "admin" ? Clock : ShieldAlert}
                     urgent={escalationCount > 0}
                     href={userRole === "admin" ? "/billing" : "/escalations"}
@@ -268,6 +217,57 @@ export default async function DashboardPage() {
                     href={userRole === "admin" ? "/billing" : "/discovery"}
                 />
             </div>
+
+            {/* Clean Rectangular ALOS Branded Banner with Firm Name in Top-Right */}
+            <div className="relative bg-white border border-gray-200 rounded-xl shadow-sm p-8 overflow-hidden">
+                {/* Firm Name Badge in Top-Right Corner */}
+                <div className="absolute top-5 right-6">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/15">
+                        {firmName || "Your Firm"}
+                    </span>
+                </div>
+
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pt-4 md:pt-0">
+                    <div className="space-y-3">
+                        <ALOSLogo size="lg" variant="full" />
+                        {isNewFirm && (
+                            <p className="text-sm text-gray-600 max-w-lg">
+                                Your autonomous legal operating system is ready. Open your first case or invite staff to begin.
+                            </p>
+                        )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 md:pt-6">
+                        {(userRole === "managing_partner" || userRole === "associate") && (
+                            <Link
+                                href="/cases/new"
+                                className="inline-flex items-center px-5 py-2.5 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-light shadow-sm transition-colors"
+                            >
+                                <Plus className="h-4 w-4 mr-2" />
+                                {isNewFirm ? "Open First Case" : "New Case"}
+                            </Link>
+                        )}
+                        {isNewFirm && (userRole === "admin" || userRole === "managing_partner") && (
+                            <Link
+                                href="/settings/team"
+                                className="inline-flex items-center px-5 py-2.5 border border-gray-300 bg-white text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
+                            >
+                                <Users className="h-4 w-4 mr-2" /> Invite Staff
+                            </Link>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {!isNewFirm && userRole !== "admin" && (
+                <AIBriefingCard
+                    userName={userName}
+                    documentPending={pendingDocuments}
+                    riskCount={highRiskCases}
+                    escalationCount={escalationCount}
+                    briefingText={briefingText || "Analyzing firm data..."}
+                />
+            )}
 
             {/* Main Content Area */}
             {!isNewFirm && (
@@ -287,13 +287,14 @@ export default async function DashboardPage() {
                     </div>
 
                     <div className="space-y-8">
-                        {userRole !== 'admin' && alerts.length > 0 && (
+                        {userRole !== "admin" && alerts.length > 0 && (
                             <CortexIntelligenceCard alerts={alerts} />
                         )}
 
-                        {(userRole === "managing_partner" || userRole === "admin") && recentActivities.length > 0 && (
-                            <RecentActivityCard activities={recentActivities} />
-                        )}
+                        {(userRole === "managing_partner" || userRole === "admin") &&
+                            recentActivities.length > 0 && (
+                                <RecentActivityCard activities={recentActivities} />
+                            )}
                     </div>
                 </div>
             )}

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { useUser } from "@/components/providers/UserProvider";
 import { Plus, Trash2, Mail, User, Shield, Check, X, AlertCircle, Bell, Newspaper } from "lucide-react";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import clsx from "clsx";
 
 interface Recipient {
@@ -45,7 +46,7 @@ export function RecipientManagement() {
             .eq("firm_id", user.firm_id)
             .order("created_at", { ascending: false });
 
-        if (error) setError("Failed to load recipients");
+        if (error) setError(getFriendlyErrorMessage(error));
         else setRecipients(data || []);
         setLoading(false);
     }
@@ -61,7 +62,7 @@ export function RecipientManagement() {
             }]);
 
         if (error) {
-            setError(error.message);
+            setError(getFriendlyErrorMessage(error));
         } else {
             setNewRecipient({
                 email: "",
@@ -81,7 +82,7 @@ export function RecipientManagement() {
             .delete()
             .eq("id", id);
 
-        if (error) setError("Failed to delete recipient");
+        if (error) setError(getFriendlyErrorMessage(error));
         else fetchRecipients();
     }
 
@@ -91,7 +92,7 @@ export function RecipientManagement() {
             .update({ [field]: value })
             .eq("id", recipient.id);
 
-        if (error) setError(`Failed to update ${field}`);
+        if (error) setError(getFriendlyErrorMessage(error));
         else fetchRecipients();
     }
 

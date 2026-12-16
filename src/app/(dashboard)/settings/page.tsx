@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { getUserProfile } from '@/lib/getUserProfile';
 import { SettingsView } from '@/components/settings/SettingsView';
 import { redirect } from 'next/navigation';
 
@@ -8,20 +9,36 @@ export const metadata = {
 };
 
 export default async function SettingsPage() {
-    const supabase = await createClient();
+    const profile = await getUserProfile();
 
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
+    if (!profile) {
         redirect('/login');
     }
 
-    // Prepare user data for component
+    const supabase = await createClient();
+    let firmSettings: Record<string, unknown> = {};
+
+    if (profile.firm_id) {
+        const { data: firm } = await supabase
+            .from('firms')
+            .select('name, settings')
+            .eq('id', profile.firm_id)
+            .single();
+
+        if (firm?.settings && typeof firm.settings === 'object') {
+            firmSettings = firm.settings as Record<string, unknown>;
+        }
+    }
+
     const userData = {
-        id: user.id,
-        email: user.email,
-        full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
-        role: user.app_metadata?.role || 'User',
+        id: profile.id,
+        email: profile.email,
+        full_name: profile.name,
+        role: profile.role,
+        firm_id: profile.firm_id,
+        firm_name: profile.firm_name || 'ALOS Chambers LLP',
+        avatar_url: profile.avatar_url,
+        firm_settings: firmSettings,
     };
 
     return (

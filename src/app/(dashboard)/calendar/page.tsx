@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { requireRole } from '@/lib/requireRole';
 import { CalendarView, type CalendarEvent } from '@/components/calendar/CalendarView';
 import { addDays, subDays } from 'date-fns';
 
@@ -8,6 +9,7 @@ export const metadata = {
 };
 
 export default async function CalendarPage() {
+    await requireRole(['managing_partner', 'associate']);
     const supabase = await createClient();
 
     // Fetch cases with upcoming hearings or deadlines

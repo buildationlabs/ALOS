@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-export default async function InvoiceDetailPage({ params }: { params: { id: string } }) {
+export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+    const { id } = await params;
     const supabase = await createClient();
     const profile = await getUserProfile();
 
@@ -24,7 +25,7 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
     const { data: invoice } = await supabase
         .from("invoices")
         .select("*, cases(client_name, case_type, jurisdiction)")
-        .eq("id", params.id)
+        .eq("id", id)
         .single();
 
     if (!invoice) notFound();
@@ -62,7 +63,7 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
                         <form action={async () => {
                             "use server";
                             const supabase = await createClient();
-                            await supabase.from("invoices").update({ status: 'sent', sent_at: new Date().toISOString() }).eq("id", params.id);
+                            await supabase.from("invoices").update({ status: 'sent', sent_at: new Date().toISOString() }).eq("id", id);
 
                             // Log email
                             await supabase.from("email_logs").insert({
@@ -74,7 +75,7 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
                                 status: "sent",
                                 invoice_id: invoice.id
                             });
-                            redirect(`/billing/${params.id}`);
+                            redirect(`/billing/${id}`);
                         }}>
                             <button type="submit" className="inline-flex items-center gap-x-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
                                 <Send className="-ml-0.5 h-4 w-4" aria-hidden="true" />
@@ -86,8 +87,8 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
                         <form action={async () => {
                             "use server";
                             const supabase = await createClient();
-                            await supabase.from("invoices").update({ status: 'paid', paid_at: new Date().toISOString() }).eq("id", params.id);
-                            redirect(`/billing/${params.id}`);
+                            await supabase.from("invoices").update({ status: 'paid', paid_at: new Date().toISOString() }).eq("id", id);
+                            redirect(`/billing/${id}`);
                         }}>
                             <button type="submit" className="inline-flex items-center gap-x-1.5 rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500">
                                 <CheckCircle className="-ml-0.5 h-4 w-4" aria-hidden="true" />

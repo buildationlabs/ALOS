@@ -7,6 +7,7 @@ export type UserProfile = {
     role: 'managing_partner' | 'associate' | 'paralegal' | 'admin'
     firm_id: string | null
     firm_name: string | null
+    avatar_url: string | null
 }
 
 export async function getUserProfile(): Promise<UserProfile | null> {
@@ -23,6 +24,7 @@ export async function getUserProfile(): Promise<UserProfile | null> {
             full_name,
             role,
             firm_id,
+            avatar_url,
             firms (
                 name
             )
@@ -39,8 +41,9 @@ export async function getUserProfile(): Promise<UserProfile | null> {
         id: profile.id,
         email: user.email || '',
         name: profile.full_name || 'User',
-        role: profile.role as any,
+        role: profile.role as UserProfile['role'],
         firm_id: profile.firm_id,
-        firm_name: (profile.firms as any)?.name || null
+        firm_name: (profile.firms as { name?: string } | null)?.name || null,
+        avatar_url: (profile as { avatar_url?: string | null }).avatar_url || null,
     } as UserProfile
 }

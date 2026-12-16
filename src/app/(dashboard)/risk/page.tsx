@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { requireRole } from '@/lib/requireRole';
 import { RiskDashboard } from '@/components/risk/RiskDashboard';
 
 export const metadata = {
@@ -7,6 +8,7 @@ export const metadata = {
 };
 
 export default async function RiskPage() {
+    await requireRole(['managing_partner']);
     const supabase = await createClient();
 
     // 1. Fetch all active cases

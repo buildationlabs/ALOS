@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useUser } from "@/components/providers/UserProvider";
 import { Loader2, UserPlus, Mail, Shield, Check, X } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 
 const ROLES = [
     { value: "associate", label: "Associate", description: "Execution layer — case management, court & client work" },
@@ -24,8 +25,11 @@ export default function TeamSettings() {
         setLoading(true);
         setMessage(null);
 
-        // Generate a simple token (in production, use a more secure method + API route)
-        const token = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+        // Generate cryptographically random invite token
+        const token =
+            typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+                ? `${crypto.randomUUID()}-${crypto.randomUUID()}`
+                : Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 
         const supabase = createClient();
 
@@ -40,7 +44,7 @@ export default function TeamSettings() {
             });
 
         if (error) {
-            setMessage({ type: 'error', text: error.message });
+            setMessage({ type: 'error', text: getFriendlyErrorMessage(error) });
         } else {
             setMessage({
                 type: 'success',

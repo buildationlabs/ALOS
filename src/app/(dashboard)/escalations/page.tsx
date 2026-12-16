@@ -1,4 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
+import { requireRole } from "@/lib/requireRole";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import {
@@ -15,14 +16,16 @@ import { redirect } from "next/navigation";
 const PAGE_SIZE = 15;
 
 interface EscalationsPageProps {
-    searchParams: {
+    searchParams: Promise<{
         page?: string;
-    };
+    }>;
 }
 
 export default async function EscalationsPage({ searchParams }: EscalationsPageProps) {
+    await requireRole(["managing_partner"]);
     const supabase = await createClient();
-    const currentPage = parseInt(searchParams.page || "1");
+    const resolvedParams = await searchParams;
+    const currentPage = parseInt(resolvedParams.page || "1");
 
     // Fetch escalations with related case and user data
     const from = (currentPage - 1) * PAGE_SIZE;

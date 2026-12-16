@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { requireRole } from '@/lib/requireRole';
 import { DocumentsTable } from '@/components/documents/DocumentsTable';
 import { UploadCloud } from 'lucide-react';
 import { DocumentCenterHeader } from '@/components/documents/DocumentCenterHeader';
@@ -9,6 +10,7 @@ export const metadata = {
 };
 
 export default async function DocumentsPage() {
+    await requireRole(['managing_partner', 'associate', 'paralegal']);
     const supabase = await createClient();
 
     // Fetch documents with joined case info (Phase 0 Hierarchy)

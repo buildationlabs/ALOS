@@ -3,22 +3,16 @@
 import { createClient } from "@/utils/supabase/client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, CheckCircle, Loader2, PlayCircle, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, CheckCircle, Loader2, Eye, EyeOff, Mail } from "lucide-react";
 import Link from "next/link";
 import { ALOSLogo } from "@/components/brand/ALOSLogo";
-
-const ROLES = [
-    {
-        value: "managing_partner",
-        label: "Managing Partner / Owner",
-        description: "Governance layer — full oversight, risk control & firm management",
-    },
-];
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 
 export default function SignupPage() {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
     const [success, setSuccess] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -40,83 +34,122 @@ export default function SignupPage() {
         e.preventDefault();
         setError(null);
 
-        if (formData.password !== formData.confirmPassword) {
-            setError("Passwords do not match.");
+        if (!formData.fullName.trim()) {
+            setError("Please enter your full name.");
             return;
         }
-
+        if (!formData.firmName.trim()) {
+            setError("Please enter your law firm name.");
+            return;
+        }
+        if (formData.password !== formData.confirmPassword) {
+            setError("Your passwords do not match. Please re-enter them.");
+            return;
+        }
         if (formData.password.length < 6) {
-            setError("Password must be at least 6 characters.");
+            setError("Your password must be at least 6 characters long.");
             return;
         }
 
         setLoading(true);
 
-        const supabase = createClient();
+        try {
+            const supabase = createClient();
 
-        // 1. Auth Sign Up
-        const { data: authData, error: signUpError } = await supabase.auth.signUp({
-            email: formData.email,
-            password: formData.password,
-            options: {
-                data: {
-                    full_name: formData.fullName,
-                    firm_name: formData.firmName,
-                    role: formData.role,
+            // 1. Create Auth User
+            const { data: authData, error: signUpError } = await supabase.auth.signUp({
+                email: formData.email.trim(),
+                password: formData.password,
+                options: {
+                    data: {
+                        full_name: formData.fullName.trim(),
+                        firm_name: formData.firmName.trim(),
+                        role: "managing_partner",
+                    },
+                    emailRedirectTo: `${window.location.origin}/auth/callback`,
                 },
-                emailRedirectTo: `${window.location.origin}/auth/callback`,
-            },
-        });
-
-        if (signUpError) {
-            setError(signUpError.message);
-            setLoading(false);
-            return;
-        }
-
-        const user = authData.user;
-        if (!user) {
-            setError("Something went wrong during sign up.");
-            setLoading(false);
-            return;
-        }
-
-        // 2. Create Firm (Phase 0)
-        const { data: firmData, error: firmError } = await supabase
-            .from('firms')
-            .insert({ name: formData.firmName })
-            .select()
-            .single();
-
-        if (firmError) {
-            setError(`Firm creation failed: ${firmError.message}`);
-            setLoading(false);
-            return;
-        }
-
-        // 3. Create Profile (Phase 0)
-        const { error: profileError } = await supabase
-            .from('profiles')
-            .insert({
-                id: user.id,
-                firm_id: firmData.id,
-                full_name: formData.fullName,
-                role: formData.role
             });
 
-        if (profileError) {
-            setError(`Profile creation failed: ${profileError.message}`);
-            setLoading(false);
-            return;
-        }
+            if (signUpError) {
+                setError(getFriendlyErrorMessage(signUpError, "signup"));
+                setLoading(false);
+                return;
+            }
 
-        setSuccess(true);
-        setLoading(false);
-        setTimeout(() => {
-            router.push("/dashboard");
-            router.refresh();
-        }, 2000);
+            const user = authData.user;
+            if (!user) {
+                setError(getFriendlyErrorMessage("Missing user after signUp", "signup"));
+                setLoading(false);
+                return;
+            }
+
+            // Supabase returns an empty identities array when email already exists and confirmation is enabled
+            if (Array.isArray(user.identities) && user.identities.length === 0) {
+                setError("An account with this email already exists. Please sign in instead.");
+                setLoading(false);
+                return;
+            }
+
+            // 2. Atomically create Firm & Profile (works even when email confirmation leaves session null)
+            const { error: setupError } = await supabase.rpc("complete_firm_signup", {
+                p_user_id: user.id,
+                p_firm_name: formData.firmName.trim(),
+                p_full_name: formData.fullName.trim(),
+            });
+
+            if (setupError) {
+                setError(getFriendlyErrorMessage(setupError, "signup"));
+                setLoading(false);
+                return;
+            }
+
+            setLoading(false);
+
+            if (!authData.session) {
+                setNeedsEmailConfirmation(true);
+                return;
+            }
+
+            setSuccess(true);
+            setTimeout(() => {
+                router.push("/dashboard");
+                router.refresh();
+            }, 1500);
+        } catch (err) {
+            setError(getFriendlyErrorMessage(err, "signup"));
+            setLoading(false);
+        }
     };
+
+    if (needsEmailConfirmation) {
+        return (
+            <div className="min-h-screen bg-surface-muted flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+                <div className="sm:mx-auto sm:w-full sm:max-w-md">
+                    <div className="bg-white py-10 px-6 shadow-lg sm:rounded-xl sm:px-10 text-center space-y-4">
+                        <div className="mx-auto flex items-center justify-center h-14 w-14 rounded-full bg-blue-100">
+                            <Mail className="h-7 w-7 text-primary" />
+                        </div>
+                        <h2 className="text-2xl font-bold text-gray-900">Check your email</h2>
+                        <p className="text-sm text-gray-600">
+                            Your firm <strong>{formData.firmName}</strong> has been registered! We sent a
+                            confirmation link to <strong>{formData.email}</strong>.
+                        </p>
+                        <p className="text-xs text-gray-500">
+                            Click the link in your inbox to activate your account, then sign in.
+                        </p>
+                        <div className="pt-2">
+                            <Link
+                                href="/login"
+                                className="inline-flex justify-center w-full py-2.5 px-4 rounded-md text-sm font-semibold text-white bg-primary hover:bg-primary-light transition-colors"
+                            >
+                                Go to Sign In
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     if (success) {
         return (
@@ -133,7 +166,7 @@ export default function SignupPage() {
                             Welcome to ALOS. Your <strong>7-day free trial</strong> has started.
                         </p>
                         <p className="text-sm text-gray-500">
-                            Redirecting to your firm's dashboard...
+                            Redirecting to your firm&apos;s dashboard...
                         </p>
                         <div className="mt-4">
                             <Loader2 className="h-5 w-5 animate-spin text-primary mx-auto" />
@@ -147,7 +180,6 @@ export default function SignupPage() {
     return (
         <div className="min-h-screen bg-surface-muted flex flex-col justify-center py-12 sm:px-6 lg:px-8">
             <div className="sm:mx-auto sm:w-full sm:max-w-lg">
-                {/* Logo */}
                 <div className="flex justify-center">
                     <ALOSLogo size="lg" variant="full" />
                 </div>
@@ -159,7 +191,6 @@ export default function SignupPage() {
             <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-lg">
                 <div className="bg-white py-8 px-6 shadow-lg sm:rounded-xl sm:px-10">
                     <form onSubmit={handleSubmit} className="space-y-5">
-                        {/* Full Name */}
                         <div>
                             <label htmlFor="fullName" className="block text-sm font-medium text-gray-700">
                                 Full Name
@@ -176,7 +207,6 @@ export default function SignupPage() {
                             />
                         </div>
 
-                        {/* Email */}
                         <div>
                             <label htmlFor="email" className="block text-sm font-medium text-gray-700">
                                 Work Email
@@ -193,7 +223,6 @@ export default function SignupPage() {
                             />
                         </div>
 
-                        {/* Firm Name */}
                         <div>
                             <label htmlFor="firmName" className="block text-sm font-medium text-gray-700">
                                 Law Firm Name
@@ -210,10 +239,8 @@ export default function SignupPage() {
                             />
                         </div>
 
-                        {/* Note: Roles are now managed via invitations */}
                         <input type="hidden" name="role" value="managing_partner" />
 
-                        {/* Password */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label htmlFor="password" className="block text-sm font-medium text-gray-700">
@@ -267,14 +294,12 @@ export default function SignupPage() {
                             </div>
                         </div>
 
-                        {/* Error */}
                         {error && (
                             <div className="bg-red-50 border-l-4 border-red-400 p-4 rounded">
                                 <p className="text-sm text-red-700">{error}</p>
                             </div>
                         )}
 
-                        {/* Submit */}
                         <button
                             type="submit"
                             disabled={loading}
@@ -288,14 +313,12 @@ export default function SignupPage() {
                         </button>
                     </form>
 
-                    {/* Trial info */}
                     <div className="mt-6 bg-blue-50 rounded-lg p-4 border border-blue-100 text-center">
                         <p className="text-xs text-blue-800">
                             Full access to all ALOS features for 7 days.
                         </p>
                     </div>
 
-                    {/* Link to login */}
                     <div className="mt-6 text-center">
                         <Link
                             href="/login"

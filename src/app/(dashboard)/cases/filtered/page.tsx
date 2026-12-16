@@ -6,18 +6,19 @@ import { redirect } from "next/navigation";
 import { subDays } from "date-fns";
 
 interface FilteredCasesPageProps {
-    searchParams: {
+    searchParams: Promise<{
         type?: string;
         page?: string;
-    };
+    }>;
 }
 
 const PAGE_SIZE = 15;
 
 export default async function FilteredCasesPage({ searchParams }: FilteredCasesPageProps) {
     const supabase = await createClient();
-    const type = searchParams.type || "all";
-    const currentPage = parseInt(searchParams.page || "1");
+    const resolvedParams = await searchParams;
+    const type = resolvedParams.type || "all";
+    const currentPage = parseInt(resolvedParams.page || "1");
 
     let query = supabase.from("cases").select("*", { count: "exact" });
 

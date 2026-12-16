@@ -46,8 +46,8 @@ export async function query_billing(status: string = 'pending') {
 export async function query_users() {
     const supabase = await createClient();
     const { data, error } = await supabase
-        .from('users')
-        .select('id, name, role, email');
+        .from('profiles')
+        .select('id, full_name, role, firm_id');
 
     if (error) throw error;
     return data;

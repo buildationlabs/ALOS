@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import clsx from "clsx";
 import { useUser } from "@/components/providers/UserProvider";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 
 const STEPS = [
     { id: 'identity', title: 'Client & Matter', icon: FileText },
@@ -127,7 +128,7 @@ export default function NewCasePage() {
             .single();
 
         if (insertError) {
-            setError(insertError.message);
+            setError(getFriendlyErrorMessage(insertError));
             setLoading(false);
             return;
         }
