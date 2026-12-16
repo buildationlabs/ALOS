@@ -12,6 +12,7 @@
     "@ai-sdk/google": "^3.0.29",
     "@ai-sdk/openai": "^3.0.34",
     "@ai-sdk/react": "^3.0.89",
+    "@google/genai": "^3.10.0",
     "@google/generative-ai": "^0.21.0",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.12",

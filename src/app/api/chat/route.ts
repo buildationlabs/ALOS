@@ -2,6 +2,8 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { streamText, tool, convertToModelMessages } from 'ai';
 import { z } from 'zod';
 import { createClient } from '@/utils/supabase/server';
+import { resolveGeminiModel } from '@/lib/gemini';
+import { SERVER_SUPPORT_MESSAGE } from '@/lib/errorMessages';
 
 export const maxDuration = 30;
 
@@ -38,9 +40,13 @@ export async function POST(req: Request) {
         apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || '',
     });
 
-    const result = streamText({
-        model: google(process.env.GEMINI_MODEL || 'gemini-2.5-flash'),
-        system: `You are ALOS (Automated Legal Operating System), the firm's Digital Junior Associate.
+    const activeModel = resolveGeminiModel(process.env.GEMINI_MODEL);
+
+    try {
+        const result = streamText({
+            model: google(activeModel),
+            maxRetries: 1,
+            system: `You are ALOS (Automated Legal Operating System), the firm's Digital Junior Associate.
         PERSONA: You are the associate who never sleeps, never falls sick, and never makes clerical errors. You are proactive, tireless, and deeply integrated into the firm's operations.
 
         Your core mandate:
@@ -49,7 +55,7 @@ export async function POST(req: Request) {
         3. DRAFT: Produce high-quality internal memos, case summaries, and filing drafts.
         4. GUARD: Identify and escalate critical risks to the Managing Partner immediately.
 
-        TOOLS: Always rely on your tools for truth. Do not hypothesize about case status.
+        TOOLS: Always rely on your tools for truth. Do not hypothesize about case status. If tools return no records (empty array), clearly inform the user that no records currently exist in the database.
         TONE: Professional, deterministic, and highly efficient.
         `,
         messages: await convertToModelMessages(messages),
@@ -152,7 +158,19 @@ export async function POST(req: Request) {
                 },
             }),
         },
-    });
+        });
 
-    return result.toUIMessageStreamResponse();
+        return result.toUIMessageStreamResponse({
+            onError: (error) => {
+                console.error('Cortex Chat stream error:', error);
+                return SERVER_SUPPORT_MESSAGE;
+            },
+        });
+    } catch (error) {
+        console.error('Cortex Chat API error:', error);
+        return new Response(JSON.stringify({ error: SERVER_SUPPORT_MESSAGE }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    }
 }

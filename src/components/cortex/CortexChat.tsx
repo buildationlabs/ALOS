@@ -9,7 +9,7 @@ import { usePathname } from 'next/navigation';
 import { ALOSLogo } from '@/components/brand/ALOSLogo';
 
 export function CortexChat() {
-    const { messages, sendMessage, status } = useChat();
+    const { messages, sendMessage, status, error } = useChat();
 
     const [isOpen, setIsOpen] = useState(false);
     const [input, setInput] = useState('');
@@ -132,6 +132,11 @@ export function CortexChat() {
                         <div className="self-start flex items-center gap-2 bg-white border border-gray-200 px-4 py-2 rounded-2xl rounded-bl-none shadow-sm">
                             <Loader2 className="h-3 w-3 animate-spin text-gray-400" />
                             <span className="text-xs text-gray-400">Thinking...</span>
+                        </div>
+                    )}
+                    {error && (
+                        <div className="self-start flex w-fit max-w-[85%] rounded-2xl px-4 py-3 text-sm bg-red-50 border border-red-200 text-red-700 rounded-bl-none">
+                            <p>We currently have an error on our server. Please reach out to us at support@buildationlabs.com.ng to file a bug report and get help.</p>
                         </div>
                     )}
                     <div ref={messagesEndRef} />

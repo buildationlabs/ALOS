@@ -111,20 +111,46 @@ Deno.serve(async (req) => {
     `;
 
     let briefingContent = "System check: Stable. All metrics within normal range.";
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`,
-        {
-          method: "POST",
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+    for (const model of ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"]) {
+      try {
+        const response = await fetch(
+          "https://generativelanguage.googleapis.com/v1/interactions",
+          {
+            method: "POST",
+            signal: AbortSignal.timeout(8000),
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": GEMINI_API_KEY,
+            },
+            body: JSON.stringify({
+              model,
+              input: prompt,
+              generation_config: { thinking_level: "low" },
+              store: false,
+            }),
+          }
+        );
+        if (!response.ok) {
+          console.warn(`Gemini ${model} failed for firm ${firm.id}: HTTP ${response.status}`);
+          continue;
         }
-      );
-      const result = await response.json();
-      if (result?.candidates?.[0]?.content?.parts?.[0]?.text) {
-        briefingContent = result.candidates[0].content.parts[0].text;
+        const result = await response.json();
+        const textStep = (result?.steps ?? []).find(
+          (s: { type?: string; content?: Array<{ type?: string; text?: string }> }) =>
+            s.type === "model_output"
+        );
+        const text =
+          textStep?.content
+            ?.filter((c: { type?: string; text?: string }) => c.type === "text" && c.text)
+            .map((c: { text?: string }) => c.text)
+            .join("") ?? "";
+        if (text.trim()) {
+          briefingContent = text.trim();
+          break;
+        }
+      } catch (e) {
+        console.error(`Gemini Error (${model}) for firm ${firm.id}:`, e);
       }
-    } catch (e) {
-      console.error(`Gemini Error for firm ${firm.id}:`, e);
     }
 
     await supabase.from("briefings").insert({
