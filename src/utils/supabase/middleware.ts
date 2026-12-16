@@ -33,8 +33,17 @@ export async function updateSession(request: NextRequest) {
 
     const pathname = request.nextUrl.pathname
 
-    // Public routes that don't require authentication
-    const publicRoutes = ['/login', '/signup', '/accept-invite', '/auth/callback']
+    // Public routes & metadata assets that don't require authentication
+    const publicRoutes = [
+        '/login',
+        '/signup',
+        '/accept-invite',
+        '/auth/callback',
+        '/opengraph-image',
+        '/twitter-image',
+        '/icon',
+        '/apple-icon',
+    ]
     const isPublicRoute = publicRoutes.some(route => pathname.startsWith(route))
 
     // If user is NOT authenticated and trying to access a protected route

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -11,9 +12,40 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
-export const metadata = {
-  title: "ALOS - Autonomous Legal Operations OS",
-  description: "AI-powered governance for modern law firms.",
+function resolveSiteUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured && !configured.includes("localhost")) {
+    return configured;
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL}`;
+  }
+  return configured || "http://localhost:3000";
+}
+
+export const metadata: Metadata = {
+  metadataBase: new URL(resolveSiteUrl()),
+  title: {
+    default: "ALOS — Autonomous Legal Operations OS",
+    template: "%s | ALOS",
+  },
+  description: "Your Junior Associate. AI-powered governance for modern law firms.",
+  openGraph: {
+    title: "ALOS — Autonomous Legal Operations OS",
+    description: "Your Junior Associate. AI-powered governance for modern law firms.",
+    url: "/",
+    siteName: "ALOS",
+    type: "website",
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ALOS — Autonomous Legal Operations OS",
+    description: "Your Junior Associate. AI-powered governance for modern law firms.",
+  },
 };
 
 export default function RootLayout({
