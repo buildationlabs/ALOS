@@ -9,10 +9,10 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 
 const roleBadgeColors: Record<string, string> = {
-    managing_partner: "bg-purple-100 text-purple-700",
-    associate: "bg-blue-100 text-blue-700",
-    paralegal: "bg-green-100 text-green-700",
-    admin: "bg-orange-100 text-orange-700",
+    managing_partner: "bg-slate-900 text-white",
+    associate: "bg-slate-200 text-slate-800",
+    paralegal: "bg-slate-100 text-slate-700 border border-slate-200",
+    admin: "bg-slate-800 text-slate-100",
 };
 
 const roleLabels: Record<string, string> = {

@@ -146,7 +146,7 @@ export default function NewCasePage() {
     };
 
     return (
-        <div className="max-w-4xl mx-auto pb-20">
+        <div className="max-w-4xl mx-auto bg-primary rounded-3xl p-6 lg:p-10 shadow-xl mb-12">
             {/* Header */}
             <div className="flex items-center justify-between mb-8">
                 <div className="flex items-center space-x-4">

@@ -12,24 +12,24 @@ export default {
                 background: "var(--background)",
                 foreground: "var(--foreground)",
                 primary: {
-                    DEFAULT: "#1e3a5f", // Deep Navy Blue
+                    DEFAULT: "#0f172a", // Deep Obsidian
                     foreground: "#ffffff",
-                    light: "#2c5282",
+                    light: "#1e293b",   // Slate Charcoal
                 },
                 secondary: {
-                    DEFAULT: "#4a5568", // Professional Gray
+                    DEFAULT: "#475569", // Cool Slate
                     foreground: "#ffffff",
                 },
                 accent: {
-                    DEFAULT: "#d4af37", // Gold
-                    foreground: "#1e3a5f",
+                    DEFAULT: "#f1f5f9", // Crisp Platinum
+                    foreground: "#0f172a",
                 },
-                success: "#2f855a", // Forest Green
-                warning: "#d69e2e", // Amber
-                danger: "#c53030", // Crimson
+                success: "#15803d",
+                warning: "#b45309",
+                danger: "#b91c1c",
                 surface: {
                     DEFAULT: "#ffffff",
-                    muted: "#f7fafc", // Light Gray background
+                    muted: "#f8fafc",
                 },
             },
             fontFamily: {

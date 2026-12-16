@@ -365,18 +365,18 @@ export function Sidebar() {
                         <img
                             src={user.avatar_url}
                             alt={user.name}
-                            className="h-9 w-9 rounded-full object-cover border border-accent/40 flex-shrink-0"
+                            className="h-9 w-9 rounded-full object-cover border border-white/25 flex-shrink-0"
                         />
                     ) : (
-                        <div className="h-9 w-9 rounded-full bg-accent/20 flex items-center justify-center text-accent font-bold text-sm group-hover:bg-accent group-hover:text-primary transition-all flex-shrink-0">
+                        <div className="h-9 w-9 rounded-full bg-white/10 flex items-center justify-center text-white font-bold text-sm group-hover:bg-white group-hover:text-primary transition-all flex-shrink-0">
                             {user.name.charAt(0)}
                         </div>
                     )}
                     <div className="min-w-0">
-                        <p className="text-sm font-medium text-white truncate group-hover:text-accent transition-colors">
+                        <p className="text-sm font-medium text-white truncate transition-colors">
                             {user.name}
                         </p>
-                        <p className="text-[10px] text-accent truncate inline-block">
+                        <p className="text-[10px] text-slate-300 truncate inline-block">
                             {roleLabels[user.role]}
                         </p>
                     </div>
@@ -394,7 +394,7 @@ export function Sidebar() {
                             <button
                                 type="button"
                                 onClick={() => setShowMore(!showMore)}
-                                className="flex items-center justify-between w-full px-3 py-2 text-[13px] font-medium text-accent hover:bg-primary-light rounded-md transition-colors"
+                                className="flex items-center justify-between w-full px-3 py-2 text-[13px] font-medium text-slate-200 hover:text-white hover:bg-primary-light rounded-md transition-colors"
                             >
                                 <span>{showMore ? "Show less" : "See more"}</span>
                                 {showMore ? (

@@ -61,10 +61,10 @@ export function PendingApprovals({ initialNotifications }: { initialNotification
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden h-fit">
             <div className="px-6 py-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
                 <h2 className="text-sm font-bold text-primary flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-accent" />
+                    <ShieldCheck className="h-4 w-4 text-primary" />
                     Pending Approvals
                 </h2>
-                <span className="text-[10px] bg-accent/20 text-accent px-2 py-0.5 rounded-full font-bold">
+                <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-bold">
                     {notifications.length} AWAITING
                 </span>
             </div>
