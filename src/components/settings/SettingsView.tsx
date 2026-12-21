@@ -66,7 +66,7 @@ export function SettingsView({ user }: SettingsViewProps) {
         legalName: user.firm_name || "ALOS Chambers LLP",
         baseJurisdiction: (existing.baseJurisdiction as string) || "New York, USA",
         defaultLanguage: (existing.defaultLanguage as string) || "English (US)",
-        aiModel: (existing.aiModel as string) || "gemini-4-hydrogen",
+        aiModel: (existing.aiModel as string) || "gemini-3.5-flash-lite",
         cortexBehaviorEnabled:
             typeof existing.cortexBehaviorEnabled === "boolean"
                 ? existing.cortexBehaviorEnabled
@@ -420,10 +420,10 @@ export function SettingsView({ user }: SettingsViewProps) {
                                             onChange={handleInputChange}
                                             className="w-full bg-primary border border-white/15 rounded-xl p-3 text-sm text-white outline-none focus:ring-1 focus:ring-accent"
                                         >
-                                            <option value="gemini-4-hydrogen">Google Gemini 4 Hydrogen (Default)</option>
+                                            <option value="gemini-3.5-flash-lite">Google Gemini 3.5 Flash-Lite (Recommended — Fastest)</option>
+                                            <option value="gemini-4-hydrogen">Google Gemini 4 Hydrogen (Auto-fallback enabled)</option>
                                             <option value="gemini-4-neon">Google Gemini 4 Neon (Fast Frontier)</option>
                                             <option value="gemini-4-carbon">Google Gemini 4 Carbon (Deep Reasoning)</option>
-                                            <option value="gemini-3.5-flash-lite">Google Gemini 3.5 Flash-Lite (High Throughput)</option>
                                         </select>
                                     </div>
                                     <div className="space-y-2">

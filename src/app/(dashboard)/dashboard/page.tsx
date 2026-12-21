@@ -131,11 +131,11 @@ export default async function DashboardPage() {
     // Non-blocking / fast-timeout briefing so dashboard never stalls on external LLM latency
     let briefingText = "";
     if (userRole !== "admin" && !isNewFirm) {
-        const fallback = `Good afternoon, ${userName}. Systems are operational. You have ${pendingDocuments} Document Pending, ${highRiskCases} High risk cases, and ${escalationCount} Escalations.`;
+        const fallback = `Good afternoon, ${userName}. Systems are operational. You have ${pendingDocuments} pending document(s), ${highRiskCases} high-risk case(s), and ${escalationCount} open escalation(s).`;
         try {
             briefingText = await Promise.race([
                 generateBriefing(userName, pendingDocuments, highRiskCases, escalationCount),
-                new Promise<string>((resolve) => setTimeout(() => resolve(fallback), 2000)),
+                new Promise<string>((resolve) => setTimeout(() => resolve(fallback), 4500)),
             ]);
         } catch {
             briefingText = fallback;

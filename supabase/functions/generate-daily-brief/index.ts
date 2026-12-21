@@ -111,13 +111,13 @@ Deno.serve(async (req) => {
     `;
 
     let briefingContent = "System check: Stable. All metrics within normal range.";
-    for (const model of ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"]) {
+    for (const model of ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"]) {
       try {
         const response = await fetch(
           "https://generativelanguage.googleapis.com/v1/interactions",
           {
             method: "POST",
-            signal: AbortSignal.timeout(8000),
+            signal: AbortSignal.timeout(6000),
             headers: {
               "Content-Type": "application/json",
               "x-goog-api-key": GEMINI_API_KEY,

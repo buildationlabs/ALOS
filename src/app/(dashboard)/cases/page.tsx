@@ -7,6 +7,7 @@ import { Plus, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 interface CasesPageProps {
     searchParams: Promise<{
         page?: string;
+        q?: string;
     }>;
 }
 
@@ -16,15 +17,24 @@ export default async function CasesPage({ searchParams }: CasesPageProps) {
     const supabase = await createClient();
     const resolvedSearchParams = await searchParams;
     const currentPage = parseInt(resolvedSearchParams.page || "1");
+    const searchTerm = (resolvedSearchParams.q || "").trim();
 
     const from = (currentPage - 1) * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
 
-    const { data: cases, count } = await supabase
+    let query = supabase
         .from("cases")
         .select("*", { count: "exact" })
-        .order("created_at", { ascending: false })
-        .range(from, to);
+        .order("created_at", { ascending: false });
+
+    if (searchTerm) {
+        const safe = searchTerm.replace(/[,()]/g, "");
+        query = query.or(
+            `client_name.ilike.%${safe}%,jurisdiction.ilike.%${safe}%,opposing_counsel.ilike.%${safe}%,adverse_party.ilike.%${safe}%`
+        );
+    }
+
+    const { data: cases, count } = await query.range(from, to);
 
     const totalPages = Math.ceil((count || 0) / PAGE_SIZE);
 
@@ -41,9 +51,21 @@ export default async function CasesPage({ searchParams }: CasesPageProps) {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900">All Cases</h1>
-                    <p className="text-sm text-gray-500">Manage and track all legal matters.</p>
+                    <p className="text-sm text-gray-500">
+                        {searchTerm
+                            ? `Showing ${count ?? 0} result(s) matching "${searchTerm}".`
+                            : "Manage and track all legal matters."}
+                    </p>
                 </div>
                 <div className="flex items-center gap-3">
+                    {searchTerm && (
+                        <Link
+                            href="/cases"
+                            className="px-3 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-md hover:bg-gray-50 transition-colors"
+                        >
+                            Clear Search
+                        </Link>
+                    )}
                     <Link
                         href="/cases/new"
                         className="flex items-center space-x-2 bg-primary text-white px-4 py-2 rounded-md hover:bg-primary-light transition-colors shadow-sm"
